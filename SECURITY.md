@@ -52,6 +52,6 @@ sockets. There is no phone relay, self-updater, PTY screen-scraping or nested ag
 ## Reporting
 
 Open a private security advisory on the GitHub repository
-(https://github.com/hunterlaidlawwork/hermes-tui-rs/security/advisories/new) with reproduction
+(https://github.com/Hermes-cli-rs/hermes-tui-rs/security/advisories/new) with reproduction
 steps and the version (`hermes-tui --version`). Please do not include real keys or private session
 transcripts in the report.
