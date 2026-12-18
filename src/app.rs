@@ -2,6 +2,7 @@
 //! commands, turn lifecycle and the status counters. No rendering here.
 
 use std::path::PathBuf;
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyModifiers};
@@ -23,12 +24,123 @@ pub const COMMAND_HELP: &str = "\
 /model [id]        show or set the model override (`/model -` clears it)
 /resume <id|latest> resume a session on the next message
 /stack             toggle the stack health panel
+/errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
 Enter submit · Shift+Enter or Ctrl+J newline · Tab complete @path
 Up/Down history on the first/last input line · PgUp/PgDn or wheel scroll the chat
 Ctrl-C stop the running turn, or quit on empty input · Esc stop the running turn";
+
+/// Binary used for `/errors` (`ERRFIX_BIN` overrides it; default `errfix`).
+fn errfix_bin() -> String {
+    std::env::var("ERRFIX_BIN").ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "errfix".to_string())
+}
+
+/// Run the errfix CLI with fixed argv and return stdout, or a plain install/exit message.
+fn errfix_run(args: &[&str]) -> Result<String, String> {
+    let bin = errfix_bin();
+    let out = Command::new(&bin).args(args).output().map_err(|e| {
+        format!("errfix is not installed ({e}) — install errfix-rs: sh ~/projects/errfix-rs/install.sh")
+    })?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let msg =
+            if err.trim().is_empty() { String::from_utf8_lossy(&out.stdout).into_owned() } else { err.into_owned() };
+        return Err(format!(
+            "errfix exited {}: {}",
+            out.status.code().unwrap_or(-1),
+            msg.trim().chars().take(200).collect::<String>()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn errfix_list() -> Result<String, String> {
+    let text = errfix_run(&["scan", "--json"])?;
+    let v: Value = serde_json::from_str(text.trim()).map_err(|e| format!("errfix scan returned invalid JSON: {e}"))?;
+    let errors = v["errors"].as_array().cloned().unwrap_or_default();
+    if errors.is_empty() {
+        return Ok("Report errors — no open errors".to_string());
+    }
+    let mut lines =
+        vec![format!("Report errors — {} open (fix: /errors fix <id> · jobs: /errors status)", errors.len())];
+    for e in errors.iter().take(60) {
+        let sev = e["severity"].as_str().unwrap_or("error");
+        lines.push(format!(
+            "  {:5} ×{:<3} {}  [{}] {}",
+            if sev == "error" { "ERROR" } else { "WARN" },
+            e["occurrences"].as_u64().unwrap_or(0),
+            e["id"].as_str().unwrap_or(""),
+            e["source"].as_str().unwrap_or(""),
+            e["title"].as_str().unwrap_or("")
+        ));
+    }
+    Ok(lines.join(
+        "
+",
+    ))
+}
+
+fn errfix_jobs() -> Result<String, String> {
+    let text = errfix_run(&["fix", "--status", "--json"])?;
+    let v: Value = serde_json::from_str(text.trim()).map_err(|e| format!("errfix jobs returned invalid JSON: {e}"))?;
+    let jobs = v["jobs"].as_array().cloned().unwrap_or_default();
+    if jobs.is_empty() {
+        return Ok("errfix jobs — none".to_string());
+    }
+    let mut lines = vec![format!("errfix jobs — {}", jobs.len())];
+    for j in &jobs {
+        lines.push(format!(
+            "  {:<9} {}  {}  {}",
+            j["status"].as_str().unwrap_or(""),
+            j["id"].as_str().unwrap_or(""),
+            j["kind"].as_str().unwrap_or(""),
+            j["title"].as_str().unwrap_or("")
+        ));
+        if let Some(r) = j["reason"].as_str().filter(|r| !r.is_empty()) {
+            lines.push(format!("            {r}"));
+        }
+    }
+    Ok(lines.join(
+        "
+",
+    ))
+}
+
+fn errfix_fix(id: &str) -> Result<String, String> {
+    let safe = !id.is_empty()
+        && id.len() <= 80
+        && id.chars().next().map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.');
+    if !safe {
+        return Err(format!("invalid error id: {id}"));
+    }
+    let text = errfix_run(&["fix", id, "--yes", "--json"])?;
+    let v: Value = serde_json::from_str(text.trim()).map_err(|e| format!("errfix fix returned invalid JSON: {e}"))?;
+    let jobs = v["jobs"].as_array().cloned().unwrap_or_default();
+    if jobs.is_empty() {
+        let notes: Vec<String> = v["notes"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|n| n.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        return Ok(format!(
+            "errfix fix {} — {}",
+            id,
+            if notes.is_empty() { "no job".to_string() } else { notes.join("; ") }
+        ));
+    }
+    let mut lines = Vec::new();
+    for j in &jobs {
+        lines.push(format!(
+            "{} {}  {}",
+            j["status"].as_str().unwrap_or(""),
+            j["id"].as_str().unwrap_or(""),
+            j["reason"].as_str().unwrap_or("")
+        ));
+    }
+    Ok(lines.join("\n"))
+}
 
 /// CLI-derived configuration for one session.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -596,6 +708,34 @@ impl App {
                 }
             }
             "/stack" => self.stack.toggle(),
+            "/errors" => {
+                let parts: Vec<&str> = arg.split_whitespace().collect();
+                let result = match parts.as_slice() {
+                    [] => errfix_list(),
+                    ["status"] | ["jobs"] => errfix_jobs(),
+                    ["fix", id] => errfix_fix(id),
+                    ["report", id] => {
+                        errfix_run(&["report", id, "--json"]).map(|t| match serde_json::from_str::<Value>(t.trim()) {
+                            Ok(v) => format!(
+                                "{} · {} · {} ×{} · {}\n{}\nsignature: {}",
+                                v["id"].as_str().unwrap_or(id),
+                                v["severity"].as_str().unwrap_or(""),
+                                v["source"].as_str().unwrap_or(""),
+                                v["occurrences"].as_u64().unwrap_or(0),
+                                v["title"].as_str().unwrap_or(""),
+                                v["detail"].as_str().unwrap_or(""),
+                                v["signature"].as_str().unwrap_or("")
+                            ),
+                            Err(_) => t,
+                        })
+                    }
+                    _ => Err("usage: /errors [fix <id>|report <id>|status]".to_string()),
+                };
+                match result {
+                    Ok(text) => self.blocks.push(Block::Info(text)),
+                    Err(e) => self.blocks.push(Block::Error(e)),
+                }
+            }
             _ => self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands"))),
         }
     }
@@ -1342,6 +1482,43 @@ mod tests {
         app.scroll_down(200);
         assert!(app.follow);
         assert_eq!(app.scroll, 80);
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn errors_command_and_help_are_wired() {
+        assert!(COMMAND_HELP.contains("/errors"));
+        let home = scratch("errorscmd");
+        let bin = home.join("fake-errfix.sh");
+        fs::write(&bin, "#!/bin/sh\nprintf '{\"errors\":[{\"id\":\"e123\",\"severity\":\"error\",\"occurrences\":2,\"source\":\"gateway-log\",\"title\":\"boom\"}]}'\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&bin).unwrap().permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&bin, perms).unwrap();
+        }
+        unsafe { std::env::set_var("ERRFIX_BIN", &bin) };
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/errors".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Report errors — 1 open"), "{t}");
+                assert!(t.contains("e123"));
+                assert!(t.contains("boom"));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        unsafe { std::env::set_var("ERRFIX_BIN", "/nonexistent/errfix-does-not-exist") };
+        app.input.set_text("/errors".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Error(e)) => assert!(e.contains("not installed"), "{e}"),
+            other => panic!("unexpected {other:?}"),
+        }
+        unsafe { std::env::remove_var("ERRFIX_BIN") };
         let _ = fs::remove_dir_all(&home);
     }
 }
