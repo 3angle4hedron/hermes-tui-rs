@@ -17,6 +17,14 @@
 █  █  ████  █  █  █ █ █  ████  ████         █    ████  █
 ```
 
+## What this part is
+
+**What:** One Rust terminal binary that drives the Hermes CLI as an argv child and renders its stream-json output as chat beside a measured health panel for powerkit-hub, lobby-hub, littlebit and free-council.
+**Why:** Gives the stack a fast terminal chat surface that shows whether the other parts are up at a glance.
+**Interfaces:** CLI `hermes-tui -p PROFILE`, `hermes-tui -p PROFILE --resume latest`, `hermes-tui --hermes PATH`, `hermes-tui --no-stack`
+**Health:** `hermes-tui --version`
+**Depends on:** none · **Used by:** none · self-description: `stack-part.json`
+
 ## About
 
 `hermes-tui` is one Rust binary for the terminal. It drives the Hermes CLI you already have
