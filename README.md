@@ -57,9 +57,14 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [ciphersphere-rs](https://github.com/hunterlaidlawwork/ciphersphere-rs) | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
 | [ballast-rs](https://github.com/hunterlaidlawwork/ballast-rs) | investor toolkit: measured strategies, portfolio sizing and drift, bootstrap projections, risk quiz, live quotes |
 | [jarvis-vr-rs](https://github.com/hunterlaidlawwork/jarvis-vr-rs) | voice assistant core and VR client protocol hub |
+| [demiurge-rs](https://github.com/hunterlaidlawwork/demiurge-rs) | Demiurge studio core (Rust): requests, kinds, measured gate, pricing, catalogue, storefront serve/export, egui floor window |
+| [announce-rs](https://github.com/hunterlaidlawwork/announce-rs) | release announcer for X and LinkedIn |
+| [oldpy-rs](https://github.com/hunterlaidlawwork/oldpy-rs) | parity smoke test |
+| [hermes-port-rs](https://github.com/hunterlaidlawwork/hermes-port-rs) | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
+| [craft-bridge-rs](https://github.com/hunterlaidlawwork/craft-bridge-rs) | bridge and control client for the 19 RUST ADOBE apps |
 
 - **How it works together:** [HOW-IT-WORKS.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/HOW-IT-WORKS.md)
-- **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `hermes-tui-rs` synced from commit `a979c0e`
+- **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `hermes-tui-rs` synced from commit `9a613b6`
 - **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/POSITIONING.md)
 <!-- STACK:AUTO:END stack -->
 
