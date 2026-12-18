@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to `hermes-tui`. Format: keep a short Added / Changed / Fixed list per
+release; dates are UTC.
+
+## Unreleased
+
+- P1 candidates: gateway WebSocket client (`hermes gateway attach --json`) for approvals,
+  clarify, rewind and `/btw`; image attach; lobby group-ask panel; theme files.
+
+## 0.1.0 (18 Dec 2026)
+
+First release. One Rust crate, one binary: `hermes-tui` (MIT).
+
+- **TUI (ratatui 0.30 / crossterm 0.29).** Header (profile, model, cwd, connection state),
+  scrolling chat viewport, multiline message box up to 5 lines with real cursor, status bar,
+  stack panel (40-column side panel at ≥96 columns, bottom panel on narrow terminals).
+- **Streaming engine.** Spawns `hermes -p <profile> chat --format stream-json --query-file -`
+  with an argv array (never a shell), prompt over stdin, `--model` and `--resume` pass-through.
+  Reader threads parse `system/init`, `text` deltas, `tool_use`, `tool_result` and terminal
+  `result`; unknown event types and non-JSON lines are ignored. Child runs in its own process
+  group on Unix; Ctrl-C/Esc kill the whole group.
+- **Transcript blocks.** User messages, assistant Markdown (headings, bold/italic, inline code,
+  links, bullets, numbered items, quotes, fenced code with highlighting for Rust, Python, JS/TS,
+  shell and TOML/YAML), tool cards (name, status, args, result, `ok · Nms`/`error`), error cards
+  (result errors, non-zero exits, missing results with stderr tail, exit-3 hint), info lines.
+- **Session resume.** Session id from `result` kept and passed as `--resume <id>` on the next
+  message; `/resume <id|latest>` and CLI `--resume` seed it; session id announced in the
+  transcript and shown short in the status bar.
+- **`@path` mentions.** Tab completion of paths under `--cwd` (directories with `/`, cycling on
+  repeat Tab); on submit, files are attached to the prompt as a `[attached files]` context block
+  (16 KiB per file, 48 KiB per message, UTF-8 safe truncation, missing paths ignored).
+- **Commands.** `/help`, `/quit`, `/clear`, `/profile [name]` (lists `~/.hermes/profiles`, validates
+  switches), `/model [id]` (`-` clears), `/resume <id|latest>`, `/stack`.
+- **Status bar.** Connection state, elapsed time, tokens in/out/cache from the `result`, cost
+  summed from optional `cost`/`cost_usd` fields (shows `—` when absent, which is the Hermes
+  default), profile, model, short session id.
+- **Stack panel.** Measured values with timeouts on a worker thread: `GET /health` on
+  powerkit-hub `127.0.0.1:8788` and lobby-hub `127.0.0.1:8790`; `littlebit runtime status` +
+  `littlebit packs list`; `free-council seats list`.
+- **CLI.** `--profile/-p`, `--resume`, `--model/-m`, `--cwd`, `--hermes`, `--theme
+  midnight|ember|paper`, `--no-stack`, `--help`, `--version`. Clear message and exit 1 when
+  `hermes` is missing; exit 2 for bad flags/theme/cwd.
+- **Tests.** 81 unit tests plus 6 integration tests: fake `hermes` script (argv capture, streaming
+  into blocks, session reuse, `@file` expansion, error exit, Ctrl-C kill) and a mock TCP `/health`
+  listener. Golden `TestBackend` frame in `tests/fixtures/`.
+- **Docs & tooling.** README with a real renderer frame (`examples/frame.rs` → HTML → headless
+  Chrome → `docs/img/hero.png`), ARCHITECTURE, docs/MANUAL, CONTRIBUTING, SECURITY, CI workflow
+  (fmt, clippy `-D warnings`, tests, rustdoc, release build, demo, shell syntax, cargo-deny),
+  release workflow, `deny.toml`, `clippy.toml`, `rustfmt.toml`, `install.sh`, `examples/demo.sh`
+  with `examples/fake-hermes.sh`.
+- **Credits.** Inspired by [@noname-tools/noname](https://github.com/noname-tools/noname)
+  (AGPL-3.0-only). Clean-room: no code, comments, string tables, palettes or tests were copied;
+  no affiliation.

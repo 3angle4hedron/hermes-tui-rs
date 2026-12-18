@@ -1,0 +1,26 @@
+ hermes-tui  profile eni · model deepseek/flash · cwd ~/work                            ● ready
+ you › explain the @README.md and say ok
+
+ hermes
+   ## Plan
+
+   Use bold and code:
+
+     let total = 42; // answer
+
+
+   • first item
+   • second item
+
+ ╭─ tool: read_file ───────────────────────────────────────────────────────────────────────────╮
+ │ status ok · 12ms                                                                            │
+ │ args   path=README.md, limit=80                                                             │
+ │ result line one line two                                                                    │
+ ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ hermes
+   Done — the README says hello mention.
+╭ message ─────────────────────────────────────────────────────────────────────────────────────╮
+│Ask Hermes…  (@path attaches a file · /help lists commands)                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● ready    7.7s  in 47,800 out 5 cache 8,448 cost —  eni · deepseek/flash      local-055a6eb5…
