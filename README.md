@@ -47,21 +47,21 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [powerkit-android](https://github.com/hunterlaidlawwork/powerkit-android) | one-click hub and Android app |
 | [bot-avatars-rs](https://github.com/hunterlaidlawwork/bot-avatars-rs) | procedural avatar generator |
 | [platform-dev-rs](https://github.com/hunterlaidlawwork/platform-dev-rs) | multi-platform dev and emulation CLI + skills |
-| [claude-ref-rs](https://github.com/hunterlaidlawwork/config-ref-rs) | Claude Code interop and inspector |
+| [config-ref-rs](https://github.com/hunterlaidlawwork/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
 | [license-guard-rs](https://github.com/hunterlaidlawwork/license-guard-rs) | licence policy check and licence-writing CLI + skill |
 | [host-exec-rs](https://github.com/hunterlaidlawwork/host-exec-rs) | token-gated loopback host-command bridge |
-| [claude-code-rs](https://github.com/hunterlaidlawwork/agent-cli-rs) | clean-room Claude Code-style agentic coding CLI |
+| [agent-cli-rs](https://github.com/hunterlaidlawwork/agent-cli-rs) | clean-room agentic coding CLI |
 | [imgrid-rs](https://github.com/hunterlaidlawwork/imgrid-rs) | image-grid cut/pack and text-to-PNG token savings CLI + skill |
-| [triad-forge-rs](https://github.com/hunterlaidlawwork/triad-forge-rs) | self-authorized security testing (web DAST, SAST sinks, LLM probes, AI-defense adversary) + SARIF and fix queue |
-| [secure-tree-rs](https://github.com/hunterlaidlawwork/secure-tree-rs) | repo inventory, git-bundle backup, restore proof, encrypted single-repo snapshot and GitHub hardening CLI + skill |
-| [ciphersphere-rs](https://github.com/hunterlaidlawwork/ciphersphere-rs) | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
-| [ballast-rs](https://github.com/hunterlaidlawwork/ballast-rs) | investor toolkit: measured strategies, portfolio sizing and drift, bootstrap projections, risk quiz, live quotes |
-| [jarvis-vr-rs](https://github.com/hunterlaidlawwork/jarvis-vr-rs) | voice assistant core and VR client protocol hub |
-| [demiurge-rs](https://github.com/hunterlaidlawwork/demiurge-rs) | Demiurge studio core (Rust): requests, kinds, measured gate, pricing, catalogue, storefront serve/export, egui floor window |
-| [announce-rs](https://github.com/hunterlaidlawwork/announce-rs) | release announcer for X and LinkedIn |
-| [oldpy-rs](https://github.com/hunterlaidlawwork/oldpy-rs) | parity smoke test |
-| [hermes-port-rs](https://github.com/hunterlaidlawwork/hermes-port-rs) | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
-| [craft-bridge-rs](https://github.com/hunterlaidlawwork/artbridge-rs) | bridge and control client for the 19 RUST ADOBE apps |
+| triad-forge-rs | self-authorized security testing (web DAST, SAST sinks, LLM probes, AI-defense adversary) + SARIF and fix queue |
+| secure-tree-rs | repo inventory, git-bundle backup, restore proof, encrypted single-repo snapshot and GitHub hardening CLI + skill |
+| ciphersphere-rs | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
+| ballast-rs | investor toolkit: measured strategies, portfolio sizing and drift, bootstrap projections, risk quiz, live quotes |
+| jarvis-vr-rs | voice assistant core and VR client protocol hub |
+| demiurge-rs | Demiurge studio core (Rust): requests, kinds, measured gate, pricing, catalogue, storefront serve/export, egui floor window |
+| announce-rs | release announcer for X and LinkedIn |
+| oldpy-rs | parity smoke test |
+| hermes-port-rs | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
+| [artbridge-rs](https://github.com/hunterlaidlawwork/artbridge-rs) | bridge and control client for 19 installed design apps |
 
 - **How it works together:** [HOW-IT-WORKS.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/HOW-IT-WORKS.md)
 - **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `hermes-tui-rs` synced from commit `9a613b6`
