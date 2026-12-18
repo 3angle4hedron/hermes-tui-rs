@@ -26,7 +26,7 @@ A ratatui terminal front-end for the Hermes stack, in one Rust binary.
 
 - Hermes Agent v0.23.6 on this machine accepted the argv and streamed `init`, `text "ok"`,
   `result` (29,259 in / 74 out, 10.5 s) for the one-shot probe.
-- A live TUI run over a pty (profile `eni`, prompt "Reply with exactly: ok") showed
+- A live TUI run over a pty (profile `dev`, prompt "Reply with exactly: ok") showed
   `● streaming` → reply `ok` → `● ready`, 16.7 s, ~31.3k input tokens, 124 output, cache 0,
   `cost —`, session `local-06775934…`, and live stack rows: powerkit-hub ok, lobby-hub
   ok (lobby-hub 0.1.0), littlebit stopped · 0 packs, free-council 3 ready / 13 providers.

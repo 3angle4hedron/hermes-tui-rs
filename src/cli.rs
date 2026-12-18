@@ -174,7 +174,7 @@ mod tests {
     fn parses_every_flag() {
         let a = run(&[
             "-p",
-            "eni",
+            "dev",
             "--resume",
             "local-1",
             "--model",
@@ -187,7 +187,7 @@ mod tests {
             "ember",
             "--no-stack",
         ]);
-        assert_eq!(a.profile, "eni");
+        assert_eq!(a.profile, "dev");
         assert_eq!(a.resume.as_deref(), Some("local-1"));
         assert_eq!(a.model.as_deref(), Some("acme/m1"));
         assert_eq!(a.cwd, PathBuf::from("/tmp"));

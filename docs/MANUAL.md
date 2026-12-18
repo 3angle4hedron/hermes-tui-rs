@@ -22,8 +22,8 @@ for `examples/demo.sh`.
 
 ```sh
 hermes-tui                      # profile "default" (or $HERMES_PROFILE), theme midnight
-hermes-tui -p eni               # a named Hermes profile
-hermes-tui -p eni --resume latest
+hermes-tui -p dev               # a named Hermes profile
+hermes-tui -p dev --resume latest
 hermes-tui --cwd ~/Projects/work --theme ember
 hermes-tui --no-stack           # hide the stack panel; bring it back with /stack
 cargo build --release --bin fake-hermes
@@ -62,7 +62,7 @@ hermes-tui: hermes binary not found: /path
 ## Screen layout
 
 ```text
- hermes-tui  profile eni · model deepseek/… · cwd ~/Projects/x            ● ready
+ hermes-tui  profile dev · model deepseek/… · cwd ~/Projects/x            ● ready
  you › the user message
  hermes
    ## Markdown heading
@@ -76,7 +76,7 @@ hermes-tui: hermes binary not found: /path
 ╭ message ─────────────────────────────────────────╮
 │ type here…                                       │
 ╰──────────────────────────────────────────────────╯
- ● ready   16.7s  in 31,3xx out 124 cache 0 cost —  eni · deepseek/…   local-0677…
+ ● ready   16.7s  in 31,3xx out 124 cache 0 cost —  dev · deepseek/…   local-0677…
 ```
 
 - **Header** — `hermes-tui` badge, profile, model, working directory (home shortened to `~`),

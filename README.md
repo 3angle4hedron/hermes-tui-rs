@@ -78,8 +78,8 @@ JSON stream as a chat, and puts a measured health panel for the rest of the stac
 ## Quick start
 
 ```sh
-hermes-tui -p eni                 # chat with Hermes profile "eni"
-hermes-tui -p eni --resume latest # pick up the most recent session
+hermes-tui -p dev                 # chat with Hermes profile "dev"
+hermes-tui -p dev --resume latest # pick up the most recent session
 cargo build --release --bin fake-hermes
 hermes-tui --hermes target/release/fake-hermes   # try it with no model or network
 ```
@@ -160,9 +160,9 @@ hermes -p <profile> chat --format stream-json --query-file - [--model <id>] [--r
 | Check | Result |
 | --- | --- |
 | `hermes --version` | Hermes Agent v0.23.6+1.g5ff4931.dirty · stable |
-| One-shot stream | `hermes -p eni chat -q "Reply with just: ok" --format stream-json` → `init` + `text "ok"` + `result` (29,259 in / 74 out, 10.5 s) |
+| One-shot stream | `hermes -p dev chat -q "Reply with just: ok" --format stream-json` → `init` + `text "ok"` + `result` (29,259 in / 74 out, 10.5 s) |
 | Session resume (CLI) | `--resume latest` on the second call returned the same `local-fef58e4b…` id (58,600 in / 90 out, cache_read 16,896, 9.8 s) |
-| Live TUI over a pty | prompt in profile `eni` → `● streaming` → reply `ok`, `● ready`, 16.7 s, ~31.3k in / 124 out / cache 0, `cost —`, session `local-06775934…`; stack panel showed live hub values |
+| Live TUI over a pty | prompt in profile `dev` → `● streaming` → reply `ok`, `● ready`, 16.7 s, ~31.3k in / 124 out / cache 0, `cost —`, session `local-06775934…`; stack panel showed live hub values |
 | Stack panel | `powerkit-hub  ok` · `lobby-hub  ok (lobby-hub 0.1.0)` · `littlebit  linux stopped, s25 stopped · 0 packs` · `free-council  3 ready / 13 providers` |
 | Demo with fake engine | `sh examples/demo.sh` under a pty → exit 0; tool card, highlighted code, stack panel, `/help`, `/quit` |
 | Tests | 87 total: 81 unit + 6 integration (fake `hermes` script for stream/argv/resume, mock TCP listener for `/health`) |

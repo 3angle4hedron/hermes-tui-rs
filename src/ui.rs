@@ -450,7 +450,7 @@ mod tests {
 
     fn fixture_app(stack: bool, width_ok: bool) -> App {
         let cfg = AppConfig {
-            profile: "eni".to_string(),
+            profile: "dev".to_string(),
             model: None,
             model_label: "deepseek/flash".to_string(),
             cwd: PathBuf::from("/home/demo/work"),
@@ -524,7 +524,7 @@ mod tests {
         let lines = render(&mut app, 100, 30);
         let all = lines.join("\n");
         assert!(all.contains("hermes-tui"), "{all}");
-        assert!(all.contains("profile eni"), "{all}");
+        assert!(all.contains("profile dev"), "{all}");
         assert!(all.contains("deepseek/flash"), "{all}");
         assert!(all.contains("~/work"), "{all}");
         assert!(all.contains("● ready"), "{all}");

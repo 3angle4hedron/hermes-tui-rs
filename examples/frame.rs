@@ -115,10 +115,10 @@ fn main() {
     let theme = by_name(&theme_name).unwrap_or_else(Theme::midnight);
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let model = profile_default_model("eni", &home).unwrap_or_else(|| "profile default".to_string());
+    let model = profile_default_model("dev", &home).unwrap_or_else(|| "profile default".to_string());
 
     let config = AppConfig {
-        profile: "eni".to_string(),
+        profile: "dev".to_string(),
         model: None,
         model_label: model,
         cwd: root,

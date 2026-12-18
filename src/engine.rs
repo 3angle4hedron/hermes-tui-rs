@@ -287,12 +287,12 @@ mod tests {
     use super::*;
 
     fn engine(model: Option<&str>) -> Engine {
-        Engine::new(PathBuf::from("hermes"), "eni".to_string(), model.map(str::to_string), PathBuf::from("/tmp"))
+        Engine::new(PathBuf::from("hermes"), "dev".to_string(), model.map(str::to_string), PathBuf::from("/tmp"))
     }
 
     #[test]
     fn args_first_turn() {
-        assert_eq!(engine(None).args(None), vec!["-p", "eni", "chat", "--format", "stream-json", "--query-file", "-"]);
+        assert_eq!(engine(None).args(None), vec!["-p", "dev", "chat", "--format", "stream-json", "--query-file", "-"]);
     }
 
     #[test]
@@ -302,7 +302,7 @@ mod tests {
             argv,
             vec![
                 "-p",
-                "eni",
+                "dev",
                 "chat",
                 "--format",
                 "stream-json",
