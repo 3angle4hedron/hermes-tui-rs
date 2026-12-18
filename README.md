@@ -276,7 +276,7 @@ Hermes stack: features and UX ideas were inspired by it, but **no code, comments
 palettes or tests were copied**, and the two projects are not affiliated. The same credit is noted
 in [CHANGELOG.md](CHANGELOG.md) and [docs/MANUAL.md](docs/MANUAL.md).
 
-**AI-assisted:** Anthropic Claude via the Claude Code CLI (`claude -p`), OpenAI Codex CLI (`codex exec`), and DeepSeek (`deepseek/deepseek-v4.1-flash-1214` via OpenRouter) for delegated parts — run under the ENI/Hermes Agent profile and Hermes Powerkit tooling. Thank you to Anthropic, OpenAI, DeepSeek and Nous Research.
+**AI-assisted:** Anthropic Claude via the Claude Code CLI (`claude -p`), OpenAI Codex CLI (`codex exec`), and DeepSeek (`deepseek/deepseek-v4.1-flash-1214` via OpenRouter) for delegated parts — run under the Hermes Agent profile and Hermes Powerkit tooling. Thank you to Anthropic, OpenAI, DeepSeek and Nous Research.
 
 People and roles: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
