@@ -26,7 +26,8 @@ hermes-tui -p eni               # a named Hermes profile
 hermes-tui -p eni --resume latest
 hermes-tui --cwd ~/Projects/work --theme ember
 hermes-tui --no-stack           # hide the stack panel; bring it back with /stack
-hermes-tui --hermes examples/fake-hermes.sh   # fake engine, no network
+cargo build --release --bin fake-hermes
+hermes-tui --hermes target/release/fake-hermes   # fake engine, no network
 ```
 
 Type a message and press Enter. While the turn runs the header and status show `● streaming`
@@ -183,14 +184,14 @@ Pick with `--theme <name>`. An unknown name exits 2 and lists the three valid na
 
 ## The fake engine
 
-`examples/fake-hermes.sh` speaks the same argv contract and emits the same stream-json event
-shapes as Hermes, with no network, model or credentials. It replies to `-p`, `--model`,
-`--resume` and `--query-file -`, emits a tool card when the prompt contains `tool`, streams a
+`src/bin/fake-hermes.rs` (built as `fake-hermes`) speaks the same argv contract and emits the
+same stream-json event shapes as Hermes, with no network, model or credentials. It replies to
+`-p`, `--model`, `--resume` and `--query-file -`, emits a tool card when the prompt contains `tool`, streams a
 short Markdown reply with a Rust code fence, and returns a `result` with tokens and a session id
 (`local-demo-0001`, or the `--resume` value).
 
 ```sh
-hermes-tui --hermes examples/fake-hermes.sh --cwd . --theme midnight
+hermes-tui --hermes target/release/fake-hermes --cwd . --theme midnight
 sh examples/demo.sh        # drives the TUI through a pty: message, /stack, /help, /quit
 ```
 

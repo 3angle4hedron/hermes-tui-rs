@@ -48,7 +48,7 @@ First release. One Rust crate, one binary: `hermes-tui` (MIT).
   Chrome → `docs/img/hero.png`), ARCHITECTURE, docs/MANUAL, CONTRIBUTING, SECURITY, CI workflow
   (fmt, clippy `-D warnings`, tests, rustdoc, release build, demo, shell syntax, cargo-deny),
   release workflow, `deny.toml`, `clippy.toml`, `rustfmt.toml`, `install.sh`, `examples/demo.sh`
-  with `examples/fake-hermes.sh`.
+  with the Rust `fake-hermes` engine (`src/bin/fake-hermes.rs`).
 - **Credits.** Inspired by [@noname-tools/noname](https://github.com/noname-tools/noname)
   (AGPL-3.0-only). Clean-room: no code, comments, string tables, palettes or tests were copied;
   no affiliation.

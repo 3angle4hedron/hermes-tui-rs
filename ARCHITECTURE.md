@@ -1,7 +1,7 @@
 # Architecture
 
-One crate, one binary: `hermes-tui` (library `hermes_tui`). No async runtime, no tokio, no
-webview, no shell. The UI thread owns state and rendering; two short-lived threads per turn read
+One crate: the shipped `hermes-tui` binary (library `hermes_tui`) plus the `fake-hermes`
+demo/test engine. No async runtime, no tokio, no webview, no shell. The UI thread owns state and rendering; two short-lived threads per turn read
 the child's stdout/stderr, and one worker thread per refresh measures the stack.
 
 ```
@@ -17,8 +17,9 @@ src/
   stack.rs     HTTP /health probe, bounded CLI runner, littlebit/free-council parsers, StackState
   theme.rs     three built-in palettes
   ui.rs        full-frame renderer: header, chat viewport, tool/error cards, stack panel, input, status
+src/bin/
+  fake-hermes.rs   Rust fake engine that speaks the real stream-json protocol (demo + test scenarios)
 examples/
-  fake-hermes.sh   fake engine that speaks the real stream-json protocol
   demo.sh          pty script that drives the TUI against the fake engine
   frame.rs         renders docs/img/hero.png's HTML from examples/fixtures/session.jsonl
   fixtures/session.jsonl  recorded-shape stream-json used by frame.rs

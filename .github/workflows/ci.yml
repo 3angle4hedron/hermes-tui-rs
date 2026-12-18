@@ -30,7 +30,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - name: Release build
-        run: cargo build --release --locked --bin hermes-tui
+        run: cargo build --release --locked --bin hermes-tui --bin fake-hermes
       - name: CLI version
         run: test "$(target/release/hermes-tui --version)" = "hermes-tui $(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
       - name: Demo with fake engine (no network)
@@ -39,7 +39,6 @@ jobs:
         run: |
           sh -n install.sh
           sh -n examples/demo.sh
-          sh -n examples/fake-hermes.sh
 
   # licenses, advisories, banned crates and sources (deny.toml)
   deny:

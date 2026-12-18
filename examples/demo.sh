@@ -6,13 +6,14 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 bin=${HERMES_TUI_BIN:-$root/target/release/hermes-tui}
-if [ ! -x "$bin" ]; then
-  echo "building release binary..." >&2
-  cargo build --release --locked --manifest-path "$root/Cargo.toml" --bin hermes-tui >&2
+fake=${FAKE_HERMES_BIN:-$root/target/release/fake-hermes}
+if [ ! -x "$bin" ] || [ ! -x "$fake" ]; then
+  echo "building release binaries..." >&2
+  cargo build --release --locked --manifest-path "$root/Cargo.toml" --bin hermes-tui --bin fake-hermes >&2
 fi
 rows=${LINES_DEMO:-30}
 cols=${COLUMNS_DEMO:-112}
-cmd="stty rows $rows cols $cols 2>/dev/null; exec $bin --hermes $here/fake-hermes.sh --cwd $root --theme midnight"
+cmd="stty rows $rows cols $cols 2>/dev/null; exec $bin --hermes $fake --cwd $root --theme midnight"
 # Keys are sent as CR (\\r) for Enter, the same byte a real terminal sends.
 {
   sleep 1

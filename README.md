@@ -22,7 +22,8 @@ JSON stream as a chat, and puts a measured health panel for the rest of the stac
 ```sh
 hermes-tui -p eni                 # chat with Hermes profile "eni"
 hermes-tui -p eni --resume latest # pick up the most recent session
-hermes-tui --hermes examples/fake-hermes.sh   # try it with no model or network
+cargo build --release --bin fake-hermes
+hermes-tui --hermes target/release/fake-hermes   # try it with no model or network
 ```
 
 <p align="center"><img src="docs/img/hero.png" alt="hermes-tui: markdown chat, a tool card, a highlighted Rust code fence and the stack panel" width="900"></p>
@@ -112,8 +113,9 @@ cargo build --release --locked
 ```
 
 Requirements: Rust 1.88+, a terminal with ANSI colours, and `hermes` on `PATH` (or `--hermes <path>`).
-Without `hermes` the binary prints what is missing and exits 1; `--hermes examples/fake-hermes.sh`
-runs the whole UI against the bundled fake engine with no network.
+Without `hermes` the binary prints what is missing and exits 1; build the bundled Rust fake engine
+with `cargo build --release --bin fake-hermes` and run `--hermes target/release/fake-hermes` for
+the whole UI with no network.
 
 ## Keys and commands
 
@@ -163,7 +165,7 @@ CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--cwd`, `--hermes`, `--the
 cargo test --locked                                   # 81 unit + 6 integration tests
 HERMES_TUI_BLESS=1 cargo test --locked snapshot       # re-bless tests/fixtures/frame_midnight_96x26.txt
 cargo run --example frame -- /tmp/hero.html midnight  # render the README frame from examples/fixtures/session.jsonl
-sh examples/demo.sh                                   # pty demo against examples/fake-hermes.sh
+sh examples/demo.sh                                   # pty demo against the Rust fake engine
 ```
 
 Layout and data flow: [ARCHITECTURE.md](ARCHITECTURE.md). Contributing rules:

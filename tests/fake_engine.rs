@@ -1,4 +1,4 @@
-//! Integration test: a fake `hermes` shell script emits the real stream-json
+//! Integration test: the Rust `fake-hermes` engine emits the real stream-json
 //! protocol. Proves argv capture, streaming into the transcript, session id
 //! reuse (`--resume`), model pass-through, `@file` expansion and error exit.
 #![cfg(unix)]
@@ -19,43 +19,14 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-fn write_script(dir: &Path, log: &Path, prompt_file: &Path, body: &str) {
-    let script = dir.join("fake-hermes.sh");
-    let header = format!(
-        "#!/bin/sh\nset -eu\nLOG='{}'\nPROMPT='{}'\nprintf '%s\\n' \"$*\" >> \"$LOG\"\n",
-        log.display(),
-        prompt_file.display()
-    );
-    fs::write(&script, format!("{header}{body}")).unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+/// Copy the Rust fake engine into the scratch dir under a scenario name; the
+/// binary picks its mode from its file name and writes argv.log/prompt.txt there.
+fn fixture(dir: &Path, scenario: &str) -> PathBuf {
+    let exe = dir.join(format!("fake-hermes-{scenario}"));
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &exe).unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    exe
 }
-
-const STREAM_BODY: &str = r#"
-sid="local-fake-0001"
-prev=""
-for a in "$@"; do
-  if [ "$prev" = "--resume" ]; then sid="$a"; fi
-  prev="$a"
-done
-query=$(cat)
-printf '%s' "$query" > "$PROMPT"
-printf '%s\n' '{"type": "system", "subtype": "init", "model": "fake-model", "session_id": ""}'
-printf '%s\n' '{"type": "text", "text": "echo: "}'
-printf '%s\n' '{"type": "text", "text": "hello"}'
-printf '%s\n' '{"type": "tool_use", "name": "read_file", "tool_call_id": "call-1", "input": {"path": "README.md"}}'
-printf '%s\n' '{"type": "tool_result", "name": "read_file", "tool_call_id": "call-1", "output": "line one\nline two\n", "duration_ms": 12, "is_error": false}'
-printf '%s\n' '{"type": "text", "text": " done"}'
-printf '{"type": "result", "session_id": "%s", "exit_code": 0, "text": "echo: hello done", "tokens": {"input": 123, "output": 45, "total": 168, "cache_read": 7, "cache_write": 0}, "duration_ms": 42}\n' "$sid"
-printf 'session_id: %s\n' "$sid" >&2
-"#;
-
-const FAIL_BODY: &str = r#"
-query=$(cat)
-printf '%s' "$query" > "$PROMPT"
-printf '%s\n' '{"type": "system", "subtype": "init", "model": "", "session_id": ""}'
-printf 'fatal: provider unreachable\n' >&2
-exit 4
-"#;
 
 fn app_for(dir: &Path, script: &Path) -> App {
     let cfg = AppConfig {
@@ -89,8 +60,7 @@ fn fake_engine_streams_into_transcript_and_resumes_session() {
     let dir = scratch("stream");
     let log = dir.join("argv.log");
     let prompt_file = dir.join("prompt.txt");
-    write_script(&dir, &log, &prompt_file, STREAM_BODY);
-    let script = dir.join("fake-hermes.sh");
+    let script = fixture(&dir, "stream");
     fs::write(dir.join("note.txt"), "attached note body\n").unwrap();
 
     let mut app = app_for(&dir, &script);
@@ -182,10 +152,7 @@ fn fake_engine_streams_into_transcript_and_resumes_session() {
 #[test]
 fn fake_engine_exit_without_result_becomes_error_card() {
     let dir = scratch("fail");
-    let log = dir.join("argv.log");
-    let prompt_file = dir.join("prompt.txt");
-    write_script(&dir, &log, &prompt_file, FAIL_BODY);
-    let script = dir.join("fake-hermes.sh");
+    let script = fixture(&dir, "fail");
     let mut app = app_for(&dir, &script);
     app.blocks.clear();
     app.input.set_text("will fail".to_string());
@@ -206,17 +173,8 @@ fn fake_engine_exit_without_result_becomes_error_card() {
 #[test]
 fn ctrl_c_stops_a_running_turn() {
     let dir = scratch("stop");
-    let log = dir.join("argv.log");
-    let prompt_file = dir.join("prompt.txt");
-    // Emit init, then sleep: the UI must kill the child on Ctrl-C.
-    let body = r#"
-query=$(cat)
-printf '%s' "$query" > "$PROMPT"
-printf '%s\n' '{"type": "system", "subtype": "init", "model": "", "session_id": ""}'
-sleep 30
-"#;
-    write_script(&dir, &log, &prompt_file, body);
-    let script = dir.join("fake-hermes.sh");
+    // Emits init, then sleeps: the UI must kill the child on Ctrl-C.
+    let script = fixture(&dir, "hang");
     let mut app = app_for(&dir, &script);
     app.blocks.clear();
     app.input.set_text("long running".to_string());
