@@ -4,7 +4,10 @@
 
 <br>
 
-[![ci](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/hermes-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/hunterlaidlawwork/hermes-tui-rs/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/hunterlaidlawwork/hermes-tui-rs/releases/latest) [![rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
+[![ci](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/hermes-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/hunterlaidlawwork/hermes-tui-rs/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/hunterlaidlawwork/hermes-tui-rs/releases/latest)
+[![rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
 
 ```
 █  █  ████  ████  █ █ █  ████  ████        ████  █  █  █
@@ -14,10 +17,14 @@
 █  █  ████  █  █  █ █ █  ████  ████         █    ████  █
 ```
 
+## About
+
 `hermes-tui` is one Rust binary for the terminal. It drives the Hermes CLI you already have
 (`hermes -p <profile> chat --format stream-json --query-file -`), renders the newline-delimited
 JSON stream as a chat, and puts a measured health panel for the rest of the stack beside it
 (powerkit-hub, lobby-hub, littlebit, free-council).
+
+## Quick start
 
 ```sh
 hermes-tui -p eni                 # chat with Hermes profile "eni"
@@ -60,6 +67,17 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
   `/resume <id|latest>`, `/stack`.
 
+## Stack
+
+| Component | How `hermes-tui` uses it |
+| --- | --- |
+| `hermes` CLI | Spawns `hermes -p <profile> chat --format stream-json --query-file -` with an argv array, never a shell |
+| **powerkit-hub** (:8788) | Health check in the `/stack` panel |
+| **lobby-hub** (:8790) | Health check in the `/stack` panel |
+| **littlebit** | `littlebit runtime status` + `littlebit packs list` in the `/stack` panel |
+| **free-council** | `free-council seats list` in the `/stack` panel |
+| **fake-hermes** (bundled Rust binary) | Offline demo and integration-test engine with no model or network |
+
 ## How it talks to Hermes
 
 Verified against Hermes Agent **v0.23.6** on this machine (2026-12-18) with
@@ -83,6 +101,8 @@ hermes -p <profile> chat --format stream-json --query-file - [--model <id>] [--r
   the error card says so and suggests `--yolo` or the gateway path.
 - The child is started in its own process group (`process_group(0)`) and killed as a group on
   Ctrl-C, so tool subprocesses do not outlive the turn.
+
+## Tests
 
 ### What was measured (2026-12-18)
 
@@ -112,7 +132,9 @@ cargo fmt --all -- --check
 cargo build --release --locked
 ```
 
-Requirements: Rust 1.88+, a terminal with ANSI colours, and `hermes` on `PATH` (or `--hermes <path>`).
+## Requirements
+
+Rust 1.88+, a terminal with ANSI colours, and `hermes` on `PATH` (or `--hermes <path>`).
 Without `hermes` the binary prints what is missing and exits 1; build the bundled Rust fake engine
 with `cargo build --release --bin fake-hermes` and run `--hermes target/release/fake-hermes` for
 the whole UI with no network.
