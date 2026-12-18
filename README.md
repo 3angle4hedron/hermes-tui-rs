@@ -250,11 +250,35 @@ Layout and data flow: [ARCHITECTURE.md](ARCHITECTURE.md). Contributing rules:
 
 ## Credits
 
+Thank you to everyone whose work this part stands on.
+
+**Upstream and inspiration**
+
+- **Rust, Cargo, clippy and rustfmt** — the Rust Project Developers and contributors (rust-lang.org); everything here is Rust.
+- [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) — the Hermes Agent gateway, CLI, protocol and docs this part plugs into; thank you to Nous Research and every Hermes contributor.
+- [hunterlaidlawwork/hermes-stack](https://github.com/hunterlaidlawwork/hermes-stack) — the umbrella manifest, install order and stack contract this part lives in; thank you, Hunter.
+
+**Direct dependencies** (`Cargo.toml`; versions from `Cargo.lock`)
+
+| Crate | Version | Used for | Thanks |
+|---|---|---|---|
+| [crossterm](https://github.com/crossterm-rs/crossterm) | 0.29 | terminal control | the crossterm contributors |
+| [libc](https://github.com/rust-lang/libc) | 0.2 | OS libc bindings | the rust-lang libc contributors |
+| [ratatui](https://github.com/ratatui/ratatui) | 0.30 | terminal UI widgets | the ratatui contributors |
+| [serde_json](https://github.com/serde-rs/json) | 1.0 | JSON parsing and writing | Erick Tryzelaar, David Tolnay and contributors |
+| [unicode-width](https://github.com/unicode-rs/unicode-width) | 0.2 | display width of text | the unicode-rs contributors |
+
+**Notes**
+
 Inspired by [@noname-tools/noname](https://github.com/noname-tools/noname), a polished terminal
 coding agent (AGPL-3.0-only). This project is an independent **clean-room** implementation for the
 Hermes stack: features and UX ideas were inspired by it, but **no code, comments, string tables,
 palettes or tests were copied**, and the two projects are not affiliated. The same credit is noted
 in [CHANGELOG.md](CHANGELOG.md) and [docs/MANUAL.md](docs/MANUAL.md).
+
+**AI-assisted:** Anthropic Claude via the Claude Code CLI (`claude -p`), OpenAI Codex CLI (`codex exec`), and DeepSeek (`deepseek/deepseek-v4.1-flash-1214` via OpenRouter) for delegated parts — run under the ENI/Hermes Agent profile and Hermes Powerkit tooling. Thank you to Anthropic, OpenAI, DeepSeek and Nous Research.
+
+People and roles: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 ## License
 
