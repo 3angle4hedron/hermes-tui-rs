@@ -45,8 +45,7 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [researcher-loop-rs](https://github.com/hunterlaidlawwork/researcher-loop-rs) | free research worker feeding LittleBit |
 | [audit-agent-rs](https://github.com/hunterlaidlawwork/audit-agent-rs) | repo and stack audit CLI |
 | [powerkit-android](https://github.com/hunterlaidlawwork/powerkit-android) | one-click hub and Android app |
-
-Pending (not in the manifest submodules yet): bot-avatars-rs
+| [bot-avatars-rs](https://github.com/hunterlaidlawwork/bot-avatars-rs) | procedural avatar generator |
 
 - **How it works together:** [HOW-IT-WORKS.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/HOW-IT-WORKS.md)
 - **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `hermes-tui-rs` synced from commit `4349844`
