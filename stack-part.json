@@ -32,6 +32,6 @@
   "install": "./install.sh",
   "depends_on": [],
   "used_by": [],
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "repo": "https://github.com/hunterlaidlawwork/hermes-tui-rs"
 }

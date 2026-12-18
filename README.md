@@ -5,7 +5,7 @@
 <br>
 
 [![ci](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/hermes-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/hunterlaidlawwork/hermes-tui-rs/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
 [![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/hunterlaidlawwork/hermes-tui-rs/releases/latest)
 [![rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
 
@@ -286,6 +286,8 @@ in [CHANGELOG.md](CHANGELOG.md) and [docs/MANUAL.md](docs/MANUAL.md).
 
 People and roles: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
+Original code in this repository is dual-licensed MIT OR Apache-2.0 — see LICENSE-MIT and LICENSE-APACHE; third-party work keeps its own licence.
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT OR Apache-2.0 — see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
