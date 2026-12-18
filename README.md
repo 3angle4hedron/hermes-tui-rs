@@ -47,6 +47,9 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [powerkit-android](https://github.com/hunterlaidlawwork/powerkit-android) | one-click hub and Android app |
 | [bot-avatars-rs](https://github.com/hunterlaidlawwork/bot-avatars-rs) | procedural avatar generator |
 | [platform-dev-rs](https://github.com/hunterlaidlawwork/platform-dev-rs) | multi-platform dev and emulation CLI + skills |
+| [claude-ref-rs](https://github.com/hunterlaidlawwork/claude-ref-rs) | Claude Code interop and inspector |
+| [license-guard-rs](https://github.com/hunterlaidlawwork/license-guard-rs) | licence policy check and licence-writing CLI + skill |
+| [host-exec-rs](https://github.com/hunterlaidlawwork/host-exec-rs) | token-gated loopback host-command bridge |
 
 - **How it works together:** [HOW-IT-WORKS.md](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/HOW-IT-WORKS.md)
 - **Stack manifest:** [stack.json](https://github.com/hunterlaidlawwork/hermes-stack/blob/main/stack.json) · stack version `0.1.0` · this part `hermes-tui-rs` synced from commit `96b9a46`
