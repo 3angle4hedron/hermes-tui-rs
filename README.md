@@ -1,5 +1,7 @@
 # hermes-tui
 
+<img src="docs/hero.svg" width="1200" alt="hermes-tui — ratatui terminal front-end for the Hermes CLI">
+
 **A ratatui terminal front-end for the Hermes stack: streaming chat, markdown and tool cards, `@file` mentions, session resume, token/cost bars, and live stack health.**
 
 <br>
