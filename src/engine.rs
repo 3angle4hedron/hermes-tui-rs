@@ -228,6 +228,7 @@ pub fn resolve_binary(binary: &Path) -> Option<PathBuf> {
     }
     let name = binary.to_str()?;
     let path = std::env::var_os("PATH")?;
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut names = vec![name.to_string()];
     #[cfg(windows)]
     if binary.extension().is_none() {
