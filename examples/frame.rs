@@ -121,6 +121,7 @@ fn main() {
         profile: "dev".to_string(),
         model: None,
         model_label: model,
+        mode: hermes_tui::mode::AgentMode::Build,
         cwd: root,
         hermes: PathBuf::from("hermes"),
         resume: None,

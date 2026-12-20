@@ -1,4 +1,4 @@
- hermes-tui  profile dev · model deepseek/flash · cwd ~/work                            ● ready
+ hermes-tui  profile dev · model deepseek/flash · mode build · cwd ~/work               ● ready
  you › explain the @README.md and say ok
 
  hermes
@@ -23,4 +23,4 @@
 ╭ message ─────────────────────────────────────────────────────────────────────────────────────╮
 │Ask Hermes…  (@path attaches a file · /help lists commands)                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
- ● ready    7.7s  in 47,800 out 5 cache 8,448 cost —  dev · deepseek/flash      local-055a6eb5…
+ ● ready    7.7s  in 47,800 out 5 cache 8,448 cost —  dev · deepseek/flash · m  local-055a6eb5…

@@ -10,6 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use hermes_tui::app::{App, AppConfig, Block};
+use hermes_tui::mode::AgentMode;
 use hermes_tui::theme::Theme;
 
 fn scratch(name: &str) -> PathBuf {
@@ -33,6 +34,7 @@ fn app_for(dir: &Path, script: &Path) -> App {
         profile: "testprof".to_string(),
         model: None,
         model_label: "fake".to_string(),
+        mode: AgentMode::Build,
         cwd: dir.to_path_buf(),
         hermes: script.to_path_buf(),
         resume: None,
@@ -301,5 +303,30 @@ fn ctrl_c_stops_a_running_turn() {
         "stopped notice shown: {:?}",
         app.blocks
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+#[test]
+fn plan_mode_prepends_directive_and_build_leaves_prompt() {
+    let dir = scratch("mode-directive");
+    let prompt_file = dir.join("prompt.txt");
+    let script = fixture(&dir, "stream");
+    let mut app = app_for(&dir, &script);
+    app.blocks.clear();
+
+    app.input.set_text("/mode plan".to_string());
+    app.submit();
+    assert_eq!(app.mode, hermes_tui::mode::AgentMode::Plan);
+    submit_started(&mut app, "survey the repo");
+    wait_until_idle(&mut app, Duration::from_secs(5));
+    let prompt = fs::read_to_string(&prompt_file).unwrap();
+    assert!(prompt.starts_with("## Agent mode: PLAN"), "plan directive missing: {prompt}");
+    assert!(prompt.ends_with("survey the repo"), "prompt lost: {prompt}");
+
+    app.input.set_text("/mode build".to_string());
+    app.submit();
+    submit_started(&mut app, "second question");
+    wait_until_idle(&mut app, Duration::from_secs(5));
+    assert_eq!(fs::read_to_string(&prompt_file).unwrap(), "second question");
+
     let _ = fs::remove_dir_all(&dir);
 }

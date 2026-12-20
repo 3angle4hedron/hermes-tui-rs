@@ -41,6 +41,7 @@ child's process group. `/quit` exits; Ctrl-C on empty input also exits.
 | `-p`, `--profile` | name | `$HERMES_PROFILE` or `default` | Hermes profile passed as `hermes -p <name>`; scopes sessions |
 | `--resume` | id or `latest` | none | session resumed by the first message (passed as `--resume`) |
 | `-m`, `--model` | model id | profile's `model.default` | passed to `hermes chat --model`; `/model` changes it live |
+| `--mode` | `chat` \| `plan` \| `build` \| `auto` | `build` | session agent mode; `/mode` changes it live |
 | `--cwd` | directory | current directory | child working directory and base for `@file` paths |
 | `--hermes` | path or name | `$HERMES_BIN` or `hermes` | engine binary; resolved on `PATH` when bare |
 | `--theme` | `midnight` \| `ember` \| `paper` | `midnight` | colour palette |
@@ -139,6 +140,8 @@ says the turn is still running. Submit after the turn finishes.
 | `/sessions undo [N]` | soft-delete (`active = 0`) the last N user turns of the current session (default 1) |
 | `/sessions export <id> [format] [output]` | export through `hermes sessions export` (format default `jsonl`, output `-` for stdout) |
 | `/stack` | toggle the stack panel; enabling it starts a fresh measurement |
+| `/mode` | show the session agent mode and the available modes |
+| `/mode chat\|plan\|build\|auto` | set the session agent mode; each turn carries the matching mode directive (`auto` resolves each message to chat, plan or build) |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

@@ -46,6 +46,7 @@ fn expected(v: &Value) -> SubmitAction {
         "CMD_RESUME_USAGE" => cmd(CommandAction::ResumeUsage),
         "CMD_RESUME_SET" => cmd(CommandAction::ResumeSet(arg())),
         "CMD_STACK_TOGGLE" => cmd(CommandAction::StackToggle),
+        "CMD_MODE" => cmd(CommandAction::Mode(arg())),
         "CMD_APPROVE" => cmd(CommandAction::Approve(arg())),
         "CMD_REASONING" => cmd(CommandAction::Reasoning(arg())),
         "CMD_ERRORS_LIST" => cmd(CommandAction::ErrorsList),

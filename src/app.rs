@@ -14,6 +14,7 @@ use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
 use crate::mentions::{self, MentionLimits};
+use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
 use crate::stack::StackState;
 use crate::theme::Theme;
@@ -27,6 +28,7 @@ pub const COMMAND_HELP: &str = "\
 /model [id]        show or set the model override (`/model -` clears it)
 /resume <id|latest> resume a session on the next message
 /stack             toggle the stack health panel
+/mode [chat|plan|build|auto]  show or set the agent mode for this session
 /approve [once|session|always|deny|<answer>]  answer a pending approval or clarify card
 /reasoning [on|off]  show or hide reasoning events in the chat
 /errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
@@ -158,6 +160,8 @@ pub struct AppConfig {
     pub model: Option<String>,
     /// Model label shown before the first result.
     pub model_label: String,
+    /// Agent mode for this session.
+    pub mode: AgentMode,
     /// Working directory for the child process and `@file` paths.
     pub cwd: PathBuf,
     /// Path or name of the `hermes` binary.
@@ -539,6 +543,8 @@ pub struct App {
     /// Model label shown in the header and status bar.
     pub model_label: String,
     initial_model_label: String,
+    /// Agent mode for this session (`/mode`).
+    pub mode: AgentMode,
     /// A turn is running.
     pub running: bool,
     /// The last turn reported a `result` event.
@@ -594,6 +600,7 @@ impl App {
         let model_override = config.model.clone();
         let model_label = config.model_label.clone();
         let initial_model_label = model_label.clone();
+        let mode = config.mode;
         let resume_target = config.resume.clone();
         let mut app = Self {
             profile,
@@ -602,6 +609,7 @@ impl App {
             model_override,
             model_label,
             initial_model_label,
+            mode,
             config,
             theme,
             home,
@@ -693,6 +701,8 @@ impl App {
                 self.history.push(text.clone());
                 self.blocks.push(Block::User(text.clone()));
                 let prompt = mentions::expand_mentions(&self.config.cwd, &text, MentionLimits::default());
+                let effective = self.mode.resolve_turn(&text);
+                let prompt = effective.apply_directive(&prompt);
                 self.start_turn(&prompt);
             }
             SubmitAction::Command(action) => {
@@ -786,6 +796,27 @@ impl App {
                 self.blocks.push(Block::Info(format!("next message resumes session {arg}")));
             }
             CommandAction::StackToggle => self.stack.toggle(),
+            CommandAction::Mode(arg) => {
+                if arg.trim().is_empty() {
+                    self.blocks.push(Block::Info(format!(
+                        "agent mode: {} (this session) · modes: {}",
+                        self.mode.as_str(),
+                        AGENT_MODES.join(", ")
+                    )));
+                } else {
+                    match AgentMode::parse(&arg) {
+                        Some(mode) => {
+                            self.mode = mode;
+                            self.blocks.push(Block::Info(format!(
+                                "agent mode → {} · {}",
+                                mode.as_str(),
+                                mode.description()
+                            )));
+                        }
+                        None => self.blocks.push(Block::Error(format!("usage: /mode [{}]", AGENT_MODES.join("|")))),
+                    }
+                }
+            }
             CommandAction::Approve(arg) => {
                 if arg.is_empty() {
                     let text = match self.pending_card() {
@@ -1450,6 +1481,7 @@ mod tests {
             profile: "default".to_string(),
             model: None,
             model_label: "profile-default-model".to_string(),
+            mode: AgentMode::Build,
             cwd: home.to_path_buf(),
             hermes: PathBuf::from("/nonexistent/hermes-does-not-exist"),
             resume: None,
@@ -1557,6 +1589,7 @@ mod tests {
             profile: "default".to_string(),
             model: None,
             model_label: "m".to_string(),
+            mode: AgentMode::Build,
             cwd: home.to_path_buf(),
             hermes: PathBuf::from("hermes"),
             resume: None,
@@ -1634,6 +1667,28 @@ mod tests {
         app.input.set_text("/resume latest".to_string());
         app.submit();
         assert_eq!(app.resume_target.as_deref(), Some("latest"));
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn mode_command_shows_and_sets_mode() {
+        let home = scratch("mode");
+        let mut app = app_with(&home);
+        assert_eq!(app.mode, AgentMode::Build);
+        app.input.set_text("/mode".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("agent mode: build")));
+        app.input.set_text("/mode plan".to_string());
+        app.submit();
+        assert_eq!(app.mode, AgentMode::Plan);
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("agent mode → plan")));
+        app.input.set_text("/mode bogus".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Error(e)) if e.contains("usage: /mode")));
+        assert_eq!(app.mode, AgentMode::Plan);
+        app.input.set_text("/mode auto".to_string());
+        app.submit();
+        assert_eq!(app.mode, AgentMode::Auto);
         let _ = fs::remove_dir_all(&home);
     }
 

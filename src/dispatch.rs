@@ -9,9 +9,9 @@
 //! The decision is the mode-transition verdict (ignore / busy notice / proceed)
 //! and the command-line parse of a submitted input line: `/help`, `/quit`,
 //! `/exit`, `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`,
-//! `/stack`, `/approve [once|session|always|deny|<answer>]`, `/reasoning [on|off]`,
-//! `/errors [status|jobs|fix <id>|report <id>]`, a plain message, or an unknown
-//! command. Executing the action stays in `app.rs`.
+//! `/stack`, `/mode [chat|plan|build|auto]`, `/approve [once|session|always|deny|<answer>]`,
+//! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`, a plain
+//! message, or an unknown command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -45,6 +45,8 @@ pub enum CommandAction {
     ResumeSet(String),
     /// `/stack`: toggle the stack panel.
     StackToggle,
+    /// `/mode [chat|plan|build|auto]`: show or set the session agent mode.
+    Mode(String),
     /// `/approve [choice|answer]`: list or answer the pending approval/clarify card.
     Approve(String),
     /// `/reasoning [on|off]`: show or hide reasoning blocks.
@@ -139,6 +141,7 @@ fn parse_command(text: &str) -> CommandAction {
             }
         }
         "/stack" => CommandAction::StackToggle,
+        "/mode" => CommandAction::Mode(arg.to_string()),
         "/approve" => CommandAction::Approve(arg.to_string()),
         "/reasoning" => CommandAction::Reasoning(arg.to_string()),
         "/errors" => {
@@ -275,6 +278,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push('\n');
             }
             CommandAction::StackToggle => out.push_str("CMD STACK_TOGGLE\n"),
+            CommandAction::Mode(t) => {
+                out.push_str("CMD MODE ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Approve(t) => {
                 out.push_str("CMD APPROVE ");
                 out.push_str(&hex_encode(t));
@@ -349,6 +357,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         hex_action(rest, CommandAction::ResumeSet)?
     } else if line == "CMD STACK_TOGGLE" {
         CommandAction::StackToggle
+    } else if let Some(rest) = line.strip_prefix("CMD MODE ") {
+        hex_action(rest, CommandAction::Mode)?
     } else if let Some(rest) = line.strip_prefix("CMD APPROVE ") {
         hex_action(rest, CommandAction::Approve)?
     } else if let Some(rest) = line.strip_prefix("CMD REASONING ") {
@@ -513,6 +523,11 @@ mod tests {
             SubmitAction::Command(CommandAction::ErrorsFix("abc".to_string()))
         );
         assert_eq!(
+            twin_decide(false, false, "/mode plan"),
+            SubmitAction::Command(CommandAction::Mode("plan".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/mode"), SubmitAction::Command(CommandAction::Mode(String::new())));
+        assert_eq!(
             twin_decide(false, false, "/approve once"),
             SubmitAction::Command(CommandAction::Approve("once".to_string()))
         );
@@ -548,6 +563,8 @@ mod tests {
             SubmitAction::Command(CommandAction::ProfileSwitch("beta".to_string())),
             SubmitAction::Command(CommandAction::ErrorsReport("id-9".to_string())),
             SubmitAction::Command(CommandAction::Approve("once".to_string())),
+            SubmitAction::Command(CommandAction::Mode("auto".to_string())),
+            SubmitAction::Command(CommandAction::Mode(String::new())),
             SubmitAction::Command(CommandAction::Reasoning("off".to_string())),
             SubmitAction::Command(CommandAction::Sessions("branch feature".to_string())),
             SubmitAction::Command(CommandAction::Sessions(String::new())),

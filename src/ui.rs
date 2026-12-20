@@ -78,6 +78,11 @@ fn draw_header(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
         ),
         Span::styled(" · model ", muted),
         Span::styled(app.model_label.clone(), Style::default().fg(theme.fg).bg(theme.header_bg)),
+        Span::styled(" · mode ", muted),
+        Span::styled(
+            app.mode.as_str(),
+            Style::default().fg(theme.accent).bg(theme.header_bg).add_modifier(Modifier::BOLD),
+        ),
         Span::styled(" · cwd ", muted),
         Span::styled(short_path(app.cwd(), &app.home), Style::default().fg(theme.fg).bg(theme.header_bg)),
     ]);
@@ -195,7 +200,7 @@ fn draw_status(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
             app.cost_usd.map(fmt_cost).unwrap_or_else(|| "—".to_string()),
             Style::default().fg(cost_color).bg(theme.status_bg),
         ),
-        Span::styled(format!("  {} · {}", app.profile, app.model_label), muted),
+        Span::styled(format!("  {} · {} · mode {}", app.profile, app.model_label, app.mode.as_str()), muted),
     ]);
     let cols = Layout::default()
         .direction(Direction::Horizontal)
@@ -549,6 +554,7 @@ mod tests {
     use super::*;
     use crate::app::AppConfig;
     use crate::event::Tokens;
+    use crate::mode::AgentMode;
     use crate::stack::{StackEntry, StackState};
     use crate::theme::Theme;
     use ratatui::Terminal;
@@ -561,6 +567,7 @@ mod tests {
             profile: "dev".to_string(),
             model: None,
             model_label: "deepseek/flash".to_string(),
+            mode: AgentMode::Build,
             cwd: PathBuf::from("/home/demo/work"),
             hermes: PathBuf::from("hermes"),
             resume: None,

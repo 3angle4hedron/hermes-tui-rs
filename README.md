@@ -129,7 +129,7 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
   Every check runs on a worker thread with a hard timeout, so a dead hub never stalls the UI.
 - **Three themes** — `midnight` (default), `ember`, `paper`.
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
-  `/resume <id|latest>`, `/stack`.
+  `/resume <id|latest>`, `/stack`, `/mode [chat|plan|build|auto]`.
 
 ## Stack
 
@@ -226,10 +226,11 @@ the whole UI with no network.
 | `/resume <id\|latest>` | resume that session on the next message |
 | `/sessions [verb]` | saved sessions: `list [limit]`, `search <q>`, `resume <id\|latest>`, `rename <id> <title>`, `delete <id>`, `branch [name]`, `undo [N]`, `export <id> [format] [output]` |
 | `/stack` | toggle the stack panel; enabling it takes a fresh measurement |
+| `/mode [chat\|plan\|build\|auto]` | show or set the session agent mode; the matching directive rides each turn (`auto` resolves each turn to chat, plan or build) |
 | `/approve [once\|session\|always\|deny\|<answer>]` | list a pending approval/clarify card, or answer it and send the decision back on the session |
 | `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |
 
-CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
+CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).
 
 ## Limits (read this before filing a bug)

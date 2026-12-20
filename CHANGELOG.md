@@ -5,6 +5,11 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Agent mode picker (`/mode`).** `/mode [chat|plan|build|auto]` shows or sets the session agent
+  mode (default build), shown in the header and status bar. Each turn carries the matching mode
+  directive; `auto` resolves each message locally to chat, plan or build like the desktop picker.
+  New `--mode <name>` CLI flag; `/mode` in `COMMAND_HELP`, dispatch (Rust twin and Rattle core),
+  conformance vectors and differential sweep; PTY test drives every mode word.
 - **Sessions (`/sessions`).** List, search, resume, rename, delete, branch, undo and export
   saved sessions. `list`/`rename`/`delete`/`export` run the matching `hermes sessions` verb as
   an argv child off the UI thread; `search` (titles and active message text), `branch` (copies

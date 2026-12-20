@@ -22,6 +22,7 @@
     "cli": [
       "hermes-tui -p PROFILE",
       "hermes-tui -p PROFILE --resume latest",
+      "hermes-tui --mode plan",
       "hermes-tui --hermes PATH",
       "hermes-tui --no-stack"
     ],

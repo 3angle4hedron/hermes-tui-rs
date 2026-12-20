@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::mode::{AGENT_MODES, AgentMode};
 use crate::theme::DEFAULT_THEME;
 
 /// Parsed command line.
@@ -13,6 +14,8 @@ pub struct Args {
     pub resume: Option<String>,
     /// Model override passed to `hermes chat --model`.
     pub model: Option<String>,
+    /// Agent mode for this session (chat | plan | build | auto).
+    pub mode: AgentMode,
     /// Working directory for the chat and `@file` paths.
     pub cwd: PathBuf,
     /// `hermes` binary path or name.
@@ -50,6 +53,7 @@ OPTIONS:
     -p, --profile <NAME>   Hermes profile passed to `hermes -p <NAME>` (default: $HERMES_PROFILE or \"default\")
         --resume <ID>      Resume a session id, or \"latest\", on the first message
     -m, --model <ID>       Model override passed to `hermes chat --model`
+        --mode <NAME>      Agent mode: chat, plan, build (default), auto
         --cwd <DIR>        Working directory for chat and @file paths (default: current directory)
         --hermes <PATH>    Path to the hermes binary (default: $HERMES_BIN or \"hermes\" on PATH)
         --theme <NAME>     Theme: midnight (default), ember, paper
@@ -81,6 +85,7 @@ where
     let mut profile: Option<String> = None;
     let mut resume: Option<String> = None;
     let mut model: Option<String> = None;
+    let mut mode: Option<AgentMode> = None;
     let mut cwd: Option<PathBuf> = None;
     let mut hermes: Option<PathBuf> = None;
     let mut no_stack = false;
@@ -113,6 +118,15 @@ where
             "-p" | "--profile" => profile = Some(take_value(&flag)?),
             "--resume" => resume = Some(take_value(&flag)?),
             "-m" | "--model" => model = Some(take_value(&flag)?),
+            "--mode" => {
+                let value = take_value(&flag)?;
+                match AgentMode::parse(&value) {
+                    Some(m) => mode = Some(m),
+                    None => {
+                        return Err(format!("unknown agent mode: {value} (expected {})", AGENT_MODES.join("|")));
+                    }
+                }
+            }
             "--cwd" => cwd = Some(PathBuf::from(take_value(&flag)?)),
             "--hermes" => hermes = Some(PathBuf::from(take_value(&flag)?)),
             "--theme" => theme = Some(take_value(&flag)?),
@@ -141,7 +155,18 @@ where
     let profile = profile.unwrap_or_else(|| env_or("HERMES_PROFILE", "default"));
     let theme = theme.unwrap_or_else(|| DEFAULT_THEME.to_string());
 
-    Ok(Parsed::Run(Args { profile, resume, model, cwd, hermes, no_stack, theme, help, version }))
+    Ok(Parsed::Run(Args {
+        profile,
+        resume,
+        model,
+        mode: mode.unwrap_or_default(),
+        cwd,
+        hermes,
+        no_stack,
+        theme,
+        help,
+        version,
+    }))
 }
 
 #[cfg(test)]
@@ -168,6 +193,7 @@ mod tests {
         assert!(!a.no_stack);
         assert_eq!(a.theme, "midnight");
         assert_eq!(a.hermes, PathBuf::from("hermes"));
+        assert_eq!(a.mode, AgentMode::Build);
     }
 
     #[test]
@@ -185,6 +211,8 @@ mod tests {
             "/opt/hermes",
             "--theme",
             "ember",
+            "--mode",
+            "plan",
             "--no-stack",
         ]);
         assert_eq!(a.profile, "dev");
@@ -193,7 +221,15 @@ mod tests {
         assert_eq!(a.cwd, PathBuf::from("/tmp"));
         assert_eq!(a.hermes, PathBuf::from("/opt/hermes"));
         assert_eq!(a.theme, "ember");
+        assert_eq!(a.mode, AgentMode::Plan);
         assert!(a.no_stack);
+    }
+
+    #[test]
+    fn mode_flag_rejects_unknown_word() {
+        let err = parse_args(args(&["--mode", "turbo"])).unwrap_err();
+        assert!(err.contains("unknown agent mode: turbo"), "{err}");
+        assert_eq!(run(&["--mode=auto"]).mode, AgentMode::Auto);
     }
 
     #[test]
@@ -225,9 +261,19 @@ mod tests {
     #[test]
     fn help_text_lists_flags_and_keys() {
         let h = help_text();
-        for needle in
-            ["--profile", "--resume", "--cwd", "--hermes", "--no-stack", "--theme", "--version", "Shift+Enter", "@path"]
-        {
+        for needle in [
+            "--profile",
+            "--resume",
+            "--model",
+            "--mode",
+            "--cwd",
+            "--hermes",
+            "--no-stack",
+            "--theme",
+            "--version",
+            "Shift+Enter",
+            "@path",
+        ] {
             assert!(h.contains(needle), "help misses {needle}");
         }
     }

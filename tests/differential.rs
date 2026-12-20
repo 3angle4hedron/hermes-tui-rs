@@ -41,6 +41,7 @@ const VERBS: &[&str] = &[
     "/model",
     "/resume",
     "/stack",
+    "/mode",
     "/errors",
     "/sessions",
     "/nope",
@@ -152,6 +153,7 @@ fn build_case(rng: &mut Rng, case: usize) -> (bool, bool, String) {
             "/errors status",
             "/resume\tlatest",
             "/sessions list 5",
+            "/mode plan",
             "/quit",
         ];
         let t = templates[(case / 25) % templates.len()];
@@ -180,7 +182,7 @@ fn build_case(rng: &mut Rng, case: usize) -> (bool, bool, String) {
         if rng.below(3) == 0 { format!("{}{joined}", random_ws(rng)) } else { joined }
     } else if roll < 94 {
         // known verb + random arg characters
-        let verb = rng.pick(&["/profile", "/model", "/resume", "/errors fix", "/errors report", "/x"]);
+        let verb = rng.pick(&["/profile", "/model", "/mode", "/resume", "/errors fix", "/errors report", "/x"]);
         format!("{verb}{}{}", random_ws(rng), random_chars(rng, 12))
     } else {
         // raw noise from the ASCII pool

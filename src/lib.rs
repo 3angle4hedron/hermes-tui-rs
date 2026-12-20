@@ -17,6 +17,7 @@ pub mod engine;
 pub mod event;
 pub mod markdown;
 pub mod mentions;
+pub mod mode;
 pub mod sessions;
 pub mod stack;
 pub mod theme;

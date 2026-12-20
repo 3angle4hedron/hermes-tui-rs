@@ -181,3 +181,11 @@
 {"name": "sessions-branch", "running": false, "busy": false, "input": "/sessions branch feature", "expect": {"kind": "CMD_SESSIONS", "arg": "branch feature"}}
 {"name": "sessions-padded", "running": false, "busy": false, "input": "  /sessions  undo  2  ", "expect": {"kind": "CMD_SESSIONS", "arg": "undo  2"}}
 {"name": "sessions-running-busy", "running": true, "busy": false, "input": "/sessions list", "expect": {"kind": "BUSY"}}
+{"name":"mode-show","running":false,"busy":false,"input":"/mode","expect":{"kind":"CMD_MODE","arg":""}}
+{"name":"mode-chat","running":false,"busy":false,"input":"/mode chat","expect":{"kind":"CMD_MODE","arg":"chat"}}
+{"name":"mode-plan","running":false,"busy":false,"input":"/mode plan","expect":{"kind":"CMD_MODE","arg":"plan"}}
+{"name":"mode-build","running":false,"busy":false,"input":"/mode build","expect":{"kind":"CMD_MODE","arg":"build"}}
+{"name":"mode-auto","running":false,"busy":false,"input":"/mode auto","expect":{"kind":"CMD_MODE","arg":"auto"}}
+{"name":"mode-padded","running":false,"busy":false,"input":"  /mode   plan  ","expect":{"kind":"CMD_MODE","arg":"plan"}}
+{"name":"mode-unknown-word","running":false,"busy":false,"input":"/mode bogus","expect":{"kind":"CMD_MODE","arg":"bogus"}}
+{"name":"mode-busy","running":true,"busy":false,"input":"/mode plan","expect":{"kind":"BUSY"}}
