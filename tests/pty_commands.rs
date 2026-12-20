@@ -94,6 +94,7 @@ fn pty_approve_and_reasoning_commands() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
+        .env_remove("HERMES_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -134,6 +135,106 @@ fn pty_approve_and_reasoning_commands() {
     // line ends with the toggle hint; diffed frames rewrite only changed cells).
     assert!(seen.contains("reasoning → hidden"), "/reasoning off acknowledged:\n{seen}");
     assert!(seen.contains("/reasoning on|off toggles"), "/reasoning reports the state:\n{seen}");
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Create the minimal session store the `/sessions` branch/undo/search verbs
+/// read: one parent session with two messages (user + assistant).
+fn seed_state_db(home: &Path) {
+    let db = home.join(".hermes").join("state.db");
+    fs::create_dir_all(db.parent().unwrap()).unwrap();
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE sessions (
+            id TEXT PRIMARY KEY, source TEXT, model TEXT, model_config TEXT, parent_session_id TEXT,
+            started_at REAL NOT NULL, ended_at REAL, end_reason TEXT, title TEXT, title_source TEXT,
+            last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+            rewind_count INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0,
+            pinned INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+            runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0, last_read_at REAL,
+            profile_name TEXT);
+         CREATE TABLE messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+            content TEXT, tool_calls TEXT, tool_call_id TEXT, tool_name TEXT, timestamp REAL NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1, compacted INTEGER NOT NULL DEFAULT 0, display_order INTEGER,
+            display_kind TEXT, display_metadata TEXT, message_uid TEXT);
+         INSERT INTO sessions (id, source, model, started_at, title, last_activity_at, message_count)
+            VALUES ('s1', 'cli', 'm', 100.0, 'Parent chat', 100.0, 2);
+         INSERT INTO messages (session_id, role, content, timestamp) VALUES
+            ('s1', 'user', 'first question', 101.0), ('s1', 'assistant', 'first answer', 102.0);",
+    )
+    .unwrap();
+}
+
+#[test]
+fn pty_sessions_commands() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("sessions");
+    let home = dir.join("home");
+    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    seed_state_db(&home);
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/sessions list 5", Duration::from_millis(900));
+        send(&mut stdin, "/sessions search first", Duration::from_millis(700));
+        send(&mut stdin, "/sessions resume s1", Duration::from_millis(700));
+        send(&mut stdin, "/sessions rename s1 Renamed chat", Duration::from_millis(900));
+        send(&mut stdin, "/sessions branch try-one", Duration::from_millis(700));
+        send(&mut stdin, "/sessions undo 1", Duration::from_millis(700));
+        send(&mut stdin, "/sessions export s1 jsonl -", Duration::from_millis(900));
+        send(&mut stdin, "/sessions delete s1", Duration::from_millis(900));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(seen.contains("/sessions [list|search <q>"), "help lists /sessions:\n{seen}");
+    assert!(seen.contains("Demo session"), "/sessions list shows the CLI list:\n{seen}");
+    assert!(seen.contains("sessions matching \"first\""), "/sessions search finds the title:\n{seen}");
+    assert!(seen.contains("Parent chat"), "search row shows the title:\n{seen}");
+    assert!(seen.contains("resumes session s1"), "/sessions resume sets the target:\n{seen}");
+    assert!(seen.contains("renamed to: Renamedchat") || seen.contains("Renamed chat"), "/sessions rename:\n{seen}");
+    assert!(seen.contains("branched") && seen.contains("message(s)"), "/sessions branch creates the child:\n{seen}");
+    assert!(seen.contains("try-one"), "branch title shown:\n{seen}");
+    assert!(seen.contains("undid 1 turn(s)"), "/sessions undo rewinds a turn:\n{seen}");
+    assert!(seen.contains("first question"), "undo preview names the removed turn:\n{seen}");
+    assert!(
+        seen.contains("Exported 1 session to -") || seen.contains("Exported 1"),
+        "/sessions export runs the CLI:\n{seen}"
+    );
+    assert!(seen.contains("Deleted"), "/sessions delete runs the CLI:\n{seen}");
     assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
 
     let _ = fs::remove_dir_all(&dir);

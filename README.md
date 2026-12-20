@@ -224,6 +224,7 @@ the whole UI with no network.
 | `/profile [name]` | list profiles in `~/.hermes/profiles`, or switch profile (new session) |
 | `/model [id]` | show/set the `--model` override; `/model -` clears it |
 | `/resume <id\|latest>` | resume that session on the next message |
+| `/sessions [verb]` | saved sessions: `list [limit]`, `search <q>`, `resume <id\|latest>`, `rename <id> <title>`, `delete <id>`, `branch [name]`, `undo [N]`, `export <id> [format] [output]` |
 | `/stack` | toggle the stack panel; enabling it takes a fresh measurement |
 | `/approve [once\|session\|always\|deny\|<answer>]` | list a pending approval/clarify card, or answer it and send the decision back on the session |
 | `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |

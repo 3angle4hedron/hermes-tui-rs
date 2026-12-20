@@ -251,6 +251,7 @@ enum Action {
     ErrorsFix(String),
     ErrorsReport(String),
     ErrorsUsage,
+    Sessions(String),
     Unknown(String),
 }
 
@@ -322,6 +323,9 @@ fn parse_command(text: &str) -> Action {
             return Action::ErrorsUsage;
         }
         return Action::ErrorsUsage;
+    }
+    if cmd_s == "/sessions" {
+        return Action::Sessions(String::from(arg_s));
     }
     Action::Unknown(cmd)
 }
@@ -402,6 +406,11 @@ fn encode(action: &Action) -> String {
             s.push('\n');
         }
         Action::ErrorsUsage => s.push_str("CMD ERRORS_USAGE\n"),
+        Action::Sessions(t) => {
+            s.push_str("CMD SESSIONS ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
         Action::Unknown(t) => {
             s.push_str("CMD UNKNOWN ");
             s.push_str(&hex(t.as_str()));

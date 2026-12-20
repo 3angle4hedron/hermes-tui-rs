@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyModifiers};
@@ -13,6 +14,7 @@ use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
 use crate::mentions::{self, MentionLimits};
+use crate::sessions;
 use crate::stack::StackState;
 use crate::theme::Theme;
 
@@ -28,6 +30,8 @@ pub const COMMAND_HELP: &str = "\
 /approve [once|session|always|deny|<answer>]  answer a pending approval or clarify card
 /reasoning [on|off]  show or hide reasoning events in the chat
 /errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
+/sessions [list|search <q>|resume <id|latest>|rename <id> <title>|delete <id>|branch [name]|undo [N]|export <id> [fmt] [out]]
+                   saved sessions: list, search, resume, rename, delete, branch, undo, export
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -572,6 +576,8 @@ pub struct App {
     pub stack: StackState,
     engine: Engine,
     turn: Option<Turn>,
+    /// Output of a background `/sessions` CLI command still running, if any.
+    job: Option<Receiver<Block>>,
     tab: Option<TabCycle>,
 }
 
@@ -626,6 +632,7 @@ impl App {
             stack,
             engine,
             turn: None,
+            job: None,
             tab: None,
         };
         app.blocks.push(Block::Info(format!(
@@ -851,10 +858,121 @@ impl App {
                 let result = Err("usage: /errors [fix <id>|report <id>|status]".to_string());
                 self.show_errors_result(result);
             }
+            CommandAction::Sessions(arg) => self.sessions_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
         }
+    }
+
+    /// `/sessions`: list, search, resume, rename, delete, branch, undo, export.
+    fn sessions_command(&mut self, arg: &str) {
+        let action = match sessions::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match &action {
+            sessions::Action::Search { query } => match sessions::search(&self.home, &self.profile, query) {
+                Ok(text) => self.blocks.push(Block::Info(text)),
+                Err(e) => self.blocks.push(Block::Error(e)),
+            },
+            sessions::Action::Resume { target } => {
+                self.session_id = None;
+                self.resume_target = Some(target.clone());
+                self.announced_session = false;
+                self.blocks.push(Block::Info(format!("next message resumes session {target}")));
+            }
+            sessions::Action::Branch { name } => {
+                let Some(parent) = self.current_session() else {
+                    self.blocks.push(Block::Error(
+                        "no current session to branch · send a message or /resume <id> first".into(),
+                    ));
+                    return;
+                };
+                match sessions::branch(&self.home, &self.profile, &parent, name.as_deref()) {
+                    Ok(out) => {
+                        self.session_id = Some(out.id.clone());
+                        self.resume_target = Some(out.id.clone());
+                        self.announced_session = true;
+                        self.blocks.push(Block::Info(format!(
+                            "branched {parent} → {} · {} · {} message(s)",
+                            out.id, out.title, out.messages
+                        )));
+                    }
+                    Err(e) => self.blocks.push(Block::Error(e)),
+                }
+            }
+            sessions::Action::Undo { turns } => {
+                let Some(current) = self.current_session() else {
+                    self.blocks
+                        .push(Block::Error("no current session to undo · send a message or /resume <id> first".into()));
+                    return;
+                };
+                match sessions::undo(&self.home, &self.profile, &current, *turns) {
+                    Ok(out) => {
+                        self.session_id = Some(out.id.clone());
+                        self.resume_target = Some(out.id.clone());
+                        self.announced_session = true;
+                        self.trim_undone_blocks(out.turns);
+                        let preview =
+                            if out.preview.is_empty() { String::new() } else { format!(" · \"{}\"", out.preview) };
+                        self.blocks.push(Block::Info(format!(
+                            "undid {} turn(s) · {} message(s) archived · session {}{preview}",
+                            out.turns, out.messages, out.id
+                        )));
+                    }
+                    Err(e) => self.blocks.push(Block::Error(e)),
+                }
+            }
+            _ => match sessions::cli_argv(&self.profile, &action) {
+                Ok(Some(argv)) => self.start_job(argv),
+                Ok(None) => self.blocks.push(Block::Error(sessions::USAGE.to_string())),
+                Err(e) => self.blocks.push(Block::Error(e)),
+            },
+        }
+    }
+
+    /// Session id for branch/undo: the live id, else an explicit resume target.
+    fn current_session(&self) -> Option<String> {
+        self.session_id.clone().or_else(|| self.resume_target.clone())
+    }
+
+    /// Drop the trailing transcript blocks for the `turns` undone user turns.
+    fn trim_undone_blocks(&mut self, turns: usize) {
+        let mut seen = 0usize;
+        for i in (0..self.blocks.len()).rev() {
+            if matches!(self.blocks[i], Block::User(_)) {
+                seen += 1;
+                if seen == turns {
+                    self.blocks.truncate(i);
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Run a CLI-backed `/sessions` command off the UI thread; [`App::poll`] shows the result.
+    fn start_job(&mut self, argv: Vec<String>) {
+        if self.job.is_some() {
+            self.blocks.push(Block::Info("a command is still running — wait for its output".to_string()));
+            return;
+        }
+        let label = argv.get(2..).map(|a| a.join(" ")).unwrap_or_default();
+        self.blocks.push(Block::Info(format!("running hermes sessions {label} …")));
+        let (tx, rx) = mpsc::channel();
+        let (hermes, cwd) = (self.config.hermes.clone(), self.config.cwd.clone());
+        std::thread::spawn(move || {
+            let block = match sessions::run_cli(&hermes, &argv, &cwd, sessions::TIMEOUT) {
+                Ok(text) => Block::Info(text),
+                Err(e) => Block::Error(e),
+            };
+            let _ = tx.send(block);
+        });
+        self.job = Some(rx);
+        self.follow = true;
     }
 
     fn show_errors_result(&mut self, result: Result<String, String>) {
@@ -1155,6 +1273,16 @@ impl App {
             && let Some(started) = self.started
         {
             self.elapsed = started.elapsed();
+        }
+        if let Some(rx) = &self.job {
+            match rx.try_recv() {
+                Ok(block) => {
+                    self.blocks.push(block);
+                    self.job = None;
+                }
+                Err(TryRecvError::Disconnected) => self.job = None,
+                Err(TryRecvError::Empty) => {}
+            }
         }
         self.stack.poll();
     }
@@ -1825,6 +1953,94 @@ mod tests {
             .collect();
         assert_eq!(reasoning, vec!["weigh options"]);
         assert!(matches!(app.blocks.last(), Some(Block::Assistant(t)) if t == "answer"));
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn sessions_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/sessions"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("sessionscmd");
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let db = sessions::state_db_path(&home, "default");
+        fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, source TEXT, model TEXT, model_config TEXT, parent_session_id TEXT,
+                started_at REAL NOT NULL, ended_at REAL, end_reason TEXT, title TEXT, title_source TEXT,
+                last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+                rewind_count INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0,
+                pinned INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+                runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0, last_read_at REAL,
+                profile_name TEXT);
+             CREATE TABLE messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+                content TEXT, tool_calls TEXT, tool_call_id TEXT, tool_name TEXT, timestamp REAL NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1, compacted INTEGER NOT NULL DEFAULT 0, display_order INTEGER,
+                display_kind TEXT, display_metadata TEXT, message_uid TEXT);
+             INSERT INTO sessions (id, source, model, started_at, title, last_activity_at, message_count)
+                VALUES ('s1', 'cli', 'm', 100.0, 'Parent chat', 100.0, 2);
+             INSERT INTO messages (session_id, role, content, timestamp) VALUES
+                ('s1', 'user', 'first question', 101.0), ('s1', 'assistant', 'first answer', 102.0);",
+        )
+        .unwrap();
+        drop(conn);
+
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/sessions resume s1".to_string());
+        app.submit();
+        assert_eq!(app.resume_target.as_deref(), Some("s1"));
+
+        app.input.set_text("/sessions search first".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("s1") && t.contains("Parent chat")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/sessions branch try-one".to_string());
+        app.submit();
+        let branch_id = app.session_id.clone().expect("branch sets the session id");
+        assert_ne!(branch_id, "s1");
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("branched s1") && t.contains("try-one")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.blocks.push(Block::User("typed turn".to_string()));
+        app.input.set_text("/sessions undo 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("undid 1 turn") && t.contains("first question")),
+            "{:?}",
+            app.blocks
+        );
+        assert!(!app.blocks.iter().any(|b| matches!(b, Block::User(t) if t == "typed turn")));
+
+        // CLI-backed verb runs through the background job and reports the child output.
+        app.config.hermes = PathBuf::from("/bin/echo");
+        app.input.set_text("/sessions list 3".to_string());
+        app.submit();
+        for _ in 0..200 {
+            app.poll();
+            if app.job.is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("sessions list --limit 3")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/sessions bogus".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /sessions verb")));
         let _ = fs::remove_dir_all(&home);
     }
 

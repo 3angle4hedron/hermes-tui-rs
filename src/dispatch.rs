@@ -59,6 +59,8 @@ pub enum CommandAction {
     ErrorsReport(String),
     /// `/errors` with an unknown or malformed subcommand.
     ErrorsUsage,
+    /// `/sessions [verb] [args]`: saved-session management.
+    Sessions(String),
     /// Any other `/...` command.
     Unknown(String),
 }
@@ -149,6 +151,7 @@ fn parse_command(text: &str) -> CommandAction {
                 _ => CommandAction::ErrorsUsage,
             }
         }
+        "/sessions" => CommandAction::Sessions(arg.to_string()),
         _ => CommandAction::Unknown(cmd.to_string()),
     }
 }
@@ -295,6 +298,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push('\n');
             }
             CommandAction::ErrorsUsage => out.push_str("CMD ERRORS_USAGE\n"),
+            CommandAction::Sessions(t) => {
+                out.push_str("CMD SESSIONS ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Unknown(t) => {
                 out.push_str("CMD UNKNOWN ");
                 out.push_str(&hex_encode(t));
@@ -355,6 +363,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         hex_action(rest, CommandAction::ErrorsReport)?
     } else if line == "CMD ERRORS_USAGE" {
         CommandAction::ErrorsUsage
+    } else if let Some(rest) = line.strip_prefix("CMD SESSIONS ") {
+        hex_action(rest, CommandAction::Sessions)?
     } else if let Some(rest) = line.strip_prefix("CMD UNKNOWN ") {
         hex_action(rest, CommandAction::Unknown)?
     } else {
@@ -518,6 +528,14 @@ mod tests {
             twin_decide(false, false, "/reasoning"),
             SubmitAction::Command(CommandAction::Reasoning(String::new()))
         );
+        assert_eq!(
+            twin_decide(false, false, "/sessions list 5"),
+            SubmitAction::Command(CommandAction::Sessions("list 5".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/sessions"),
+            SubmitAction::Command(CommandAction::Sessions(String::new()))
+        );
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -531,6 +549,8 @@ mod tests {
             SubmitAction::Command(CommandAction::ErrorsReport("id-9".to_string())),
             SubmitAction::Command(CommandAction::Approve("once".to_string())),
             SubmitAction::Command(CommandAction::Reasoning("off".to_string())),
+            SubmitAction::Command(CommandAction::Sessions("branch feature".to_string())),
+            SubmitAction::Command(CommandAction::Sessions(String::new())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);

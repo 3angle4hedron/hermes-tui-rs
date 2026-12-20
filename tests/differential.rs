@@ -42,6 +42,7 @@ const VERBS: &[&str] = &[
     "/resume",
     "/stack",
     "/errors",
+    "/sessions",
     "/nope",
     "/",
     "/HELP",
@@ -76,6 +77,9 @@ const ARGS: &[&str] = &[
     "status extra",
     "fix",
     "report",
+    "list",
+    "search pricing",
+    "branch dev",
 ];
 
 const WORDS: &[&str] = &[
@@ -147,6 +151,7 @@ fn build_case(rng: &mut Rng, case: usize) -> (bool, bool, String) {
             "/nope tail",
             "/errors status",
             "/resume\tlatest",
+            "/sessions list 5",
             "/quit",
         ];
         let t = templates[(case / 25) % templates.len()];

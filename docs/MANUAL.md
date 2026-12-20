@@ -130,6 +130,14 @@ says the turn is still running. Submit after the turn finishes.
 | `/model -` | clear the override back to the profile default |
 | `/resume` | show usage |
 | `/resume <id\|latest>` | resume that session on the next message; clears the current session id until the next result |
+| `/sessions` or `/sessions list [limit]` | list recent sessions through `hermes sessions list --limit N` |
+| `/sessions search <query>` | search titles and active message text in the profile's `state.db` |
+| `/sessions resume <id\|latest>` | same as `/resume`: resume that session on the next message |
+| `/sessions rename <id> <title>` | rename the session through `hermes sessions rename` |
+| `/sessions delete <id>` | delete the session through `hermes sessions delete --yes` |
+| `/sessions branch [name]` | copy the current session (row + active messages) into a child session and switch to it |
+| `/sessions undo [N]` | soft-delete (`active = 0`) the last N user turns of the current session (default 1) |
+| `/sessions export <id> [format] [output]` | export through `hermes sessions export` (format default `jsonl`, output `-` for stdout) |
 | `/stack` | toggle the stack panel; enabling it starts a fresh measurement |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |

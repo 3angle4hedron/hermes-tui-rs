@@ -175,3 +175,9 @@
 {"name": "reasoning-off", "running": false, "busy": false, "input": "/reasoning off", "expect": {"kind": "CMD_REASONING", "arg": "off"}}
 {"name": "reasoning-padded", "running": false, "busy": false, "input": " /reasoning  ON ", "expect": {"kind": "CMD_REASONING", "arg": "ON"}}
 {"name": "reasoning-running-busy", "running": true, "busy": false, "input": "/reasoning off", "expect": {"kind": "BUSY"}}
+{"name": "sessions-bare", "running": false, "busy": false, "input": "/sessions", "expect": {"kind": "CMD_SESSIONS", "arg": ""}}
+{"name": "sessions-list", "running": false, "busy": false, "input": "/sessions list 5", "expect": {"kind": "CMD_SESSIONS", "arg": "list 5"}}
+{"name": "sessions-search", "running": false, "busy": false, "input": "/sessions search pricing", "expect": {"kind": "CMD_SESSIONS", "arg": "search pricing"}}
+{"name": "sessions-branch", "running": false, "busy": false, "input": "/sessions branch feature", "expect": {"kind": "CMD_SESSIONS", "arg": "branch feature"}}
+{"name": "sessions-padded", "running": false, "busy": false, "input": "  /sessions  undo  2  ", "expect": {"kind": "CMD_SESSIONS", "arg": "undo  2"}}
+{"name": "sessions-running-busy", "running": true, "busy": false, "input": "/sessions list", "expect": {"kind": "BUSY"}}

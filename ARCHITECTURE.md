@@ -179,7 +179,9 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
 - Clean-room for the Hermes stack; inspired by
   [noname-tools/noname](https://github.com/noname-tools/noname) (AGPL-3.0-only) in feature spirit
   only, with no code or string reuse.
-- The TUI owns no model credentials, no session files and no telemetry. Hermes owns sessions,
-  config, keys and tools.
+- The TUI owns no model credentials and no telemetry. Hermes owns sessions, config, keys and
+  tools; `/sessions` shells to `hermes sessions` for list/rename/delete/export and reads/writes
+  the profile's `state.db` directly (with `rusqlite`) for search, branch and undo, which have
+  no CLI verb.
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

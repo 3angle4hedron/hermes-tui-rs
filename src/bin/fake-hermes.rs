@@ -178,11 +178,41 @@ fn run_fail() -> ! {
     std::process::exit(4);
 }
 
+/// A canned `hermes sessions <verb>` reply, or `None` when the argv is a chat turn.
+fn sessions_command(args: &[String]) -> Option<String> {
+    let i = args.iter().position(|a| a == "sessions")?;
+    let verb = args.get(i + 1).map(String::as_str).unwrap_or("");
+    let rest: Vec<&str> = args.get(i + 2..).map(|a| a.iter().map(String::as_str).collect()).unwrap_or_default();
+    let reply = match verb {
+        "list" => "Title                            Preview                                  Last Active   ID\n──────────────────────────────────────────────────────────────────────────────────────────────\nDemo session                     demo preview                             just now      20261220_000001_aaaaaaaa\n".to_string(),
+        "rename" => format!(
+            "Session '{}' renamed to: {}",
+            rest.first().copied().unwrap_or(""),
+            rest.get(1..).map(|t| t.join(" ")).unwrap_or_default()
+        ),
+        "delete" => format!("Deleted session '{}'.", rest.last().copied().unwrap_or("")),
+        "export" => format!(
+            "Exported 1 session to {}",
+            rest.last().copied().unwrap_or("")
+        ),
+        "stats" => "Total sessions: 2\nTotal messages: 10".to_string(),
+        other => format!("sessions {other}: done"),
+    };
+    Some(reply)
+}
+
 fn main() {
     let raw: Vec<String> = std::env::args().collect();
     let argv0 = raw.first().cloned().unwrap_or_else(|| "fake-hermes".into());
     let args: Vec<String> = raw.into_iter().skip(1).collect();
     let mode = mode_from_argv0(&argv0);
+    if let Some(reply) = sessions_command(&args) {
+        if mode != Mode::Demo {
+            write_fixture_files(&args, "");
+        }
+        println!("{reply}");
+        return;
+    }
     let inv = parse_invocation(&args);
     let sid = inv.resume.clone().unwrap_or_else(|| "local-demo-0001".into());
 
@@ -243,5 +273,16 @@ mod tests {
     #[test]
     fn json_escapes_control_chars() {
         assert_eq!(json_escape("a\"b\\c\nd"), "a\\\"b\\\\c\\nd");
+    }
+
+    #[test]
+    fn sessions_subcommand_is_answered() {
+        let args: Vec<String> =
+            ["-p", "dev", "sessions", "list", "--limit", "5"].iter().map(|s| s.to_string()).collect();
+        let reply = sessions_command(&args).expect("sessions reply");
+        assert!(reply.contains("Demo session"), "{reply}");
+        let args: Vec<String> =
+            ["-p", "dev", "sessions", "delete", "--yes", "s1"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(sessions_command(&args).as_deref(), Some("Deleted session 's1'."));
     }
 }

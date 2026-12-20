@@ -5,6 +5,13 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Sessions (`/sessions`).** List, search, resume, rename, delete, branch, undo and export
+  saved sessions. `list`/`rename`/`delete`/`export` run the matching `hermes sessions` verb as
+  an argv child off the UI thread; `search` (titles and active message text), `branch` (copies
+  the parent row and its active messages into a child session) and `undo` (soft-deletes from
+  the N-th-newest user turn on) work on the profile's `state.db` with `rusqlite`; `resume`
+  sets the next turn's `--resume`. In `COMMAND_HELP`, dispatch (Rust twin and Rattle core) and
+  vectors; PTY test drives every verb.
 - **Approvals, clarify cards and reasoning events in chat.** The stream parser now reads
   `reasoning`/`thinking`, `approval`/`approval_request` and `clarify`/`clarify_request`
   events; the chat renders a dim italic `thinking ›` block, an approval card (status, command,
