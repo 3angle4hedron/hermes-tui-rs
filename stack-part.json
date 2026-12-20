@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "hermes-tui-rs",
-  "tagline": "A ratatui terminal front-end for the Hermes stack: streaming chat, markdown and tool cards, @file mentions, session resume, token/cost bars, and live stack health.",
+  "tagline": "A ratatui terminal front-end for the Lobotomy stack: streaming chat, markdown and tool cards, @file mentions, session resume, token/cost bars, and live stack health.",
   "what_it_is": "One Rust terminal binary that drives the Hermes CLI as an argv child and renders its stream-json output as chat beside a measured health panel for powerkit-hub, lobby-hub, littlebit and free-council.",
   "why_it_exists": "Gives the stack a fast terminal chat surface that shows whether the other parts are up at a glance.",
   "who_uses_it": [
@@ -34,5 +34,5 @@
   "depends_on": [],
   "used_by": [],
   "license": "MIT OR Apache-2.0",
-  "repo": "https://github.com/Hermes-cli-rs/hermes-tui-rs"
+  "repo": "https://github.com/Lobotomy-Labs/hermes-tui-rs"
 }

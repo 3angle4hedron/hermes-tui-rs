@@ -1,6 +1,6 @@
 # hermes-tui 0.1.0 — release notes
 
-A ratatui terminal front-end for the Hermes stack, in one Rust binary.
+A ratatui terminal front-end for the Lobotomy stack, in one Rust binary.
 
 ## Highlights
 

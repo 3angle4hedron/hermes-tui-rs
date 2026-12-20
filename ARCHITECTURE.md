@@ -178,7 +178,7 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
 
 ## Design rules
 
-- Clean-room for the Hermes stack; inspired by
+- Clean-room for the Lobotomy stack; inspired by
   [noname-tools/noname](https://github.com/noname-tools/noname) (AGPL-3.0-only) in feature spirit
   only, with no code or string reuse.
 - The TUI owns no model credentials and no telemetry. Hermes owns sessions, config, keys and

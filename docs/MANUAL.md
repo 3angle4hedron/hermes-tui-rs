@@ -1,6 +1,6 @@
 # hermes-tui manual
 
-`hermes-tui` is a terminal front-end for the Hermes stack. One message at a time is sent to
+`hermes-tui` is a terminal front-end for the Lobotomy stack. One message at a time is sent to
 `hermes -p <profile> chat --format stream-json --query-file -`; the JSONL stream is rendered as
 a chat with markdown, tool cards and a status bar, and a side panel shows measured health for
 powerkit-hub, lobby-hub, littlebit and free-council.
@@ -252,5 +252,5 @@ and opens TCP connections to `127.0.0.1:8788` and `127.0.0.1:8790`. Logs and tra
 ## Credits
 
 Inspired by [@noname-tools/noname](https://github.com/noname-tools/noname), a terminal coding
-agent (AGPL-3.0-only). `hermes-tui` is a clean-room implementation for the Hermes stack; no code
+agent (AGPL-3.0-only). `hermes-tui` is a clean-room implementation for the Lobotomy stack; no code
 or strings were copied, and it is not affiliated with that project.

@@ -29,7 +29,7 @@
   <rect x="64" y="80" width="48" height="48" rx="12" fill="url(#mark)"/>
   <path d="M78 94 V114 M98 94 V114 M78 104 H98" stroke="#0b0b0f" stroke-width="4.6" stroke-linecap="round" fill="none"/>
   <text x="146" y="103" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="42" font-weight="700" letter-spacing="-0.6" fill="#f6f6fa">hermes-tui</text>
-  <text x="148" y="137" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="17.5" fill="#a4a4ba">Ratatui terminal front-end for the Hermes stack</text>
+  <text x="148" y="137" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="17.5" fill="#a4a4ba">Ratatui terminal front-end for the Lobotomy stack</text>
   <rect x="148.0" y="170" width="136.8" height="30" rx="15" fill="#12121c" stroke="#26263a"/><circle cx="163.0" cy="185" r="3" fill="#8b5cf6"/><text x="172.0" y="189.5" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8c8d8">streaming chat</text>
   <rect x="294.8" y="170" width="150.9" height="30" rx="15" fill="#12121c" stroke="#26263a"/><circle cx="309.8" cy="185" r="3" fill="#8b5cf6"/><text x="318.8" y="189.5" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8c8d8">markdown · tools</text>
   <rect x="455.6" y="170" width="131.0" height="30" rx="15" fill="#12121c" stroke="#26263a"/><circle cx="470.6" cy="185" r="3" fill="#8b5cf6"/><text x="479.6" y="189.5" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12.5" fill="#c8c8d8">@file mentions</text>

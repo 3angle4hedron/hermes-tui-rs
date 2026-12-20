@@ -47,7 +47,7 @@ pub enum Parsed {
 /// Help text printed by `--help`.
 pub fn help_text() -> String {
     format!(
-        "hermes-tui {} — terminal front-end for the Hermes stack
+        "hermes-tui {} — terminal front-end for the Lobotomy stack
 
 USAGE:
     hermes-tui [OPTIONS]
