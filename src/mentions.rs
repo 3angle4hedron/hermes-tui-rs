@@ -3,7 +3,7 @@
 //! A token starting with `@` is a file mention. On submit, each existing file
 //! is read (bounded per file and in total) and appended to the prompt as a
 //! plain-text context block; the chat transcript still shows what the user
-//! typed. Missing paths are left in the prompt untouched for Hermes's own tools.
+//! typed. Missing paths are left in the prompt untouched for Lobotomy Labs's own tools.
 
 use std::path::Path;
 
@@ -146,7 +146,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-mentions-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-mentions-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("src")).unwrap();
         fs::write(dir.join("README.md"), "# demo\nhello mention\n").unwrap();

@@ -1,4 +1,4 @@
-//! PTY test: drive the real `hermes-tui` binary in a pseudo-terminal (via
+//! PTY test: drive the real `lobotomy-tui` binary in a pseudo-terminal (via
 //! `script`) against the Rust fake engine and prove the new `/approve` and
 //! `/reasoning` commands render their help, list a pending card, resolve it and
 //! toggle reasoning, then quit cleanly.
@@ -12,7 +12,7 @@ use std::thread;
 use std::time::Duration;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hermes-tui-pty-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lobotomy-tui-pty-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -90,13 +90,13 @@ fn pty_approve_and_reasoning_commands() {
     }
     let dir = scratch("commands");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -105,7 +105,7 @@ fn pty_approve_and_reasoning_commands() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -154,7 +154,7 @@ fn pty_approve_and_reasoning_commands() {
 /// Create the minimal session store the `/sessions` branch/undo/search verbs
 /// read: one parent session with two messages (user + assistant).
 fn seed_state_db(home: &Path) {
-    let db = home.join(".hermes").join("state.db");
+    let db = home.join(".lobotomy").join("state.db");
     fs::create_dir_all(db.parent().unwrap()).unwrap();
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
@@ -187,14 +187,14 @@ fn pty_sessions_commands() {
     }
     let dir = scratch("sessions");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
     seed_state_db(&home);
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -203,7 +203,7 @@ fn pty_sessions_commands() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -259,13 +259,13 @@ fn pty_mode_command() {
     }
     let dir = scratch("mode");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -274,7 +274,7 @@ fn pty_mode_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -319,13 +319,13 @@ fn pty_style_command() {
     }
     let dir = scratch("style");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -334,7 +334,7 @@ fn pty_style_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -383,9 +383,9 @@ fn pty_usage_command() {
     }
     let dir = scratch("usage");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
     // A small session store so the command center has real numbers to report.
-    let db = home.join(".hermes").join("state.db");
+    let db = home.join(".lobotomy").join("state.db");
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "CREATE TABLE sessions (
@@ -403,12 +403,12 @@ fn pty_usage_command() {
     .unwrap();
     drop(conn);
 
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 40 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 40 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -417,7 +417,7 @@ fn pty_usage_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -465,7 +465,7 @@ fn pty_usage_command() {
     assert!(seen.contains("reason \"maintenance\""), "overview shows the pause reason:\n{seen}");
     assert!(seen.contains("pause lifted"), "/usage resume lifts the pause:\n{seen}");
     assert!(seen.contains("unknown /usage verb bogus"), "bad verb rejected:\n{seen}");
-    assert!(!home.join(".hermes").join("ESTOP").exists(), "resume removed the ESTOP sentinel");
+    assert!(!home.join(".lobotomy").join("ESTOP").exists(), "resume removed the ESTOP sentinel");
     assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
 
     let _ = fs::remove_dir_all(&dir);
@@ -479,7 +479,7 @@ fn pty_spend_command() {
     }
     let dir = scratch("spend");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
     // A fake `spend` binary serving the JSON report the real CLI prints.
     let bin = dir.join("fake-spend.sh");
     let report = r#"{"window":{"since":"7d","window_start":"2026-12-13","window_end":"2026-12-20"},
@@ -513,12 +513,12 @@ fn pty_spend_command() {
         fs::set_permissions(&bin, perms).unwrap();
     }
 
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 50 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 50 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -527,7 +527,7 @@ fn pty_spend_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("SPEND_BIN", &bin)
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
@@ -581,28 +581,28 @@ fn pty_starmap_command() {
     }
     let dir = scratch("starmap");
     let home = dir.join("home");
-    let hermes = home.join(".hermes");
-    fs::create_dir_all(hermes.join("memories")).unwrap();
-    fs::create_dir_all(hermes.join("profiles").join("alpha").join("memories")).unwrap();
-    fs::create_dir_all(hermes.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
+    let lobotomy = home.join(".lobotomy");
+    fs::create_dir_all(lobotomy.join("memories")).unwrap();
+    fs::create_dir_all(lobotomy.join("profiles").join("alpha").join("memories")).unwrap();
+    fs::create_dir_all(lobotomy.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
     fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("rust-skill")).unwrap();
     fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("other")).unwrap();
-    fs::write(hermes.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
-    fs::write(hermes.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
+    fs::write(lobotomy.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
+    fs::write(lobotomy.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
     fs::write(
-        hermes.join("memories").join("MEMORY.md"),
+        lobotomy.join("memories").join("MEMORY.md"),
         "rust toolchain lives under ~/.local\n§\nsecond memory note\n",
     )
     .unwrap();
-    fs::write(hermes.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n").unwrap();
-    fs::write(hermes.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n").unwrap();
+    fs::write(lobotomy.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n").unwrap();
+    fs::write(lobotomy.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n").unwrap();
     fs::write(
-        hermes.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
+        lobotomy.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
         "alpha remembers rust builds\n",
     )
     .unwrap();
     fs::write(
-        hermes.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
+        lobotomy.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
         "---\nname: alpha-skill\ndescription: Alpha local skill\n---\n# Alpha\n",
     )
     .unwrap();
@@ -617,12 +617,12 @@ fn pty_starmap_command() {
     )
     .unwrap();
 
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 50 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 50 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -631,7 +631,7 @@ fn pty_starmap_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -692,8 +692,8 @@ fn pty_import_command() {
     }
     let dir = scratch("import");
     let home = dir.join("home");
-    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
-    let db = home.join(".hermes").join("state.db");
+    fs::create_dir_all(home.join(".lobotomy").join("profiles").join("default")).unwrap();
+    let db = home.join(".lobotomy").join("state.db");
     let conn = rusqlite::Connection::open(&db).unwrap();
     conn.execute_batch(
         "CREATE TABLE sessions (
@@ -713,10 +713,10 @@ fn pty_import_command() {
     )
     .unwrap();
     drop(conn);
-    let claude_log = home.join(".claude").join("projects").join("proj").join("s1.jsonl");
-    fs::create_dir_all(claude_log.parent().unwrap()).unwrap();
+    let agent_log = home.join(".claude").join("projects").join("proj").join("s1.jsonl");
+    fs::create_dir_all(agent_log.parent().unwrap()).unwrap();
     fs::write(
-        &claude_log,
+        &agent_log,
         concat!(
             "{\"type\":\"summary\",\"summary\":\"Pricing review\"}\n",
             "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"c1\",\"message\":{\"role\":\"user\",\"content\":\"How should we price it?\"}}\n",
@@ -735,12 +735,12 @@ fn pty_import_command() {
         ),
     )
     .unwrap();
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -749,7 +749,7 @@ fn pty_import_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env_remove("CLAUDE_CONFIG_DIR")
         .env_remove("CODEX_HOME")
         .env("TERM", "xterm-256color")
@@ -778,16 +778,16 @@ fn pty_import_command() {
     let code = out.status.code();
 
     assert!(
-        seen.contains("/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>"),
+        seen.contains("/import [list [agent|codex] [limit]|preview <n>|<n>|--apply <n>"),
         "help lists /import:\n{seen}"
     );
     assert!(seen.contains("Foreign sessions (newest first)"), "/import lists foreign sessions:\n{seen}");
-    assert!(seen.contains("Claude Code") && seen.contains("Codex CLI"), "both sources listed:\n{seen}");
+    assert!(seen.contains("Agent CLI") && seen.contains("Codex CLI"), "both sources listed:\n{seen}");
     assert!(seen.contains("Fix the build"), "codex session listed:\n{seen}");
     assert!(seen.contains("dry run"), "/import preview is a dry run:\n{seen}");
     assert!(seen.contains("How should we price it?"), "preview shows messages:\n{seen}");
     assert!(seen.contains("continue with /sessions resume"), "/import --apply writes:\n{seen}");
-    assert!(seen.contains("Imported from Claude Code: How should we price it?"), "imported title shown:\n{seen}");
+    assert!(seen.contains("Imported from Agent CLI: How should we price it?"), "imported title shown:\n{seen}");
     assert!(seen.contains("already imported"), "re-import is recognised:\n{seen}");
     assert!(seen.contains("no foreign session 99"), "bad index rejected:\n{seen}");
     assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
@@ -803,7 +803,7 @@ fn pty_cron_command() {
     }
     let dir = scratch("cron");
     let home = dir.join("home");
-    let cron = home.join(".hermes").join("cron");
+    let cron = home.join(".lobotomy").join("cron");
     fs::create_dir_all(&cron).unwrap();
     let conn = rusqlite::Connection::open(cron.join("executions.db")).unwrap();
     conn.execute_batch(
@@ -816,12 +816,12 @@ fn pty_cron_command() {
     )
     .unwrap();
     drop(conn);
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -830,7 +830,7 @@ fn pty_cron_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -889,7 +889,7 @@ fn pty_inbox_command() {
     }
     let dir = scratch("inbox");
     let home = dir.join("home");
-    let db_path = home.join(".hermes").join("state.db");
+    let db_path = home.join(".lobotomy").join("state.db");
     fs::create_dir_all(db_path.parent().unwrap()).unwrap();
     let conn = rusqlite::Connection::open(&db_path).unwrap();
     conn.execute_batch(
@@ -908,12 +908,12 @@ fn pty_inbox_command() {
     )
     .unwrap();
     drop(conn);
-    let fake: PathBuf = dir.join("fake-hermes");
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
-    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+    let fake: PathBuf = dir.join("fake-lobotomy");
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_lobotomy-tui"));
 
     let command = format!(
-        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --lobotomy '{}' --cwd '{}' --no-stack --theme midnight",
         tui.display(),
         fake.display(),
         dir.display()
@@ -922,7 +922,7 @@ fn pty_inbox_command() {
         .args(["-qec", &command, "/dev/null"])
         .current_dir(&dir)
         .env("HOME", &home)
-        .env_remove("HERMES_HOME")
+        .env_remove("LOBOTOMY_HOME")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

@@ -1,12 +1,12 @@
-//! Fake `hermes` engine for demos and tests. Same argv contract and stream-json
-//! events as `hermes -p <profile> chat --format stream-json --query-file -`,
+//! Fake `lobotomy` engine for demos and tests. Same argv contract and stream-json
+//! events as `lobotomy -p <profile> chat --format stream-json --query-file -`,
 //! with no network, no model and no credentials.
 //!
-//! Run `target/release/fake-hermes` as a demo engine:
-//!   hermes-tui --hermes target/release/fake-hermes
+//! Run `target/release/fake-lobotomy` as a demo engine:
+//!   lobotomy-tui --lobotomy target/release/fake-lobotomy
 //!
 //! Test fixtures copy this binary under a scenario name next to a scratch dir
-//! (`fake-hermes-stream`, `fake-hermes-fail`, `fake-hermes-hang`); in those modes it
+//! (`fake-lobotomy-stream`, `fake-lobotomy-fail`, `fake-lobotomy-hang`); in those modes it
 //! logs its argv to `argv.log` and the query to `prompt.txt` in its own directory.
 
 use std::fs::{self, OpenOptions};
@@ -24,7 +24,7 @@ enum Mode {
 }
 
 fn mode_from_argv0(argv0: &str) -> Mode {
-    let name = Path::new(argv0).file_name().and_then(|s| s.to_str()).unwrap_or("fake-hermes").to_ascii_lowercase();
+    let name = Path::new(argv0).file_name().and_then(|s| s.to_str()).unwrap_or("fake-lobotomy").to_ascii_lowercase();
     if name.contains("fail") {
         Mode::Fail
     } else if name.contains("hang") {
@@ -134,7 +134,7 @@ fn run_demo(inv: &Invocation, sid: &str) {
         );
         thread::sleep(Duration::from_millis(200));
         println!(
-            "{{\"type\": \"tool_result\", \"name\": \"read_file\", \"tool_call_id\": \"call-1\", \"output\": \"# hermes-tui demo README\\n\", \"duration_ms\": 12, \"is_error\": false}}"
+            "{{\"type\": \"tool_result\", \"name\": \"read_file\", \"tool_call_id\": \"call-1\", \"output\": \"# lobotomy-tui demo README\\n\", \"duration_ms\": 12, \"is_error\": false}}"
         );
     }
     println!("{{\"type\": \"text\", \"text\": \"## Demo reply\\n\\n\"}}");
@@ -178,7 +178,7 @@ fn run_fail() -> ! {
     std::process::exit(4);
 }
 
-/// A canned `hermes sessions <verb>` reply, or `None` when the argv is a chat turn.
+/// A canned `lobotomy sessions <verb>` reply, or `None` when the argv is a chat turn.
 fn sessions_command(args: &[String]) -> Option<String> {
     let i = args.iter().position(|a| a == "sessions")?;
     let verb = args.get(i + 1).map(String::as_str).unwrap_or("");
@@ -203,7 +203,7 @@ fn sessions_command(args: &[String]) -> Option<String> {
 
 fn main() {
     let raw: Vec<String> = std::env::args().collect();
-    let argv0 = raw.first().cloned().unwrap_or_else(|| "fake-hermes".into());
+    let argv0 = raw.first().cloned().unwrap_or_else(|| "fake-lobotomy".into());
     let args: Vec<String> = raw.into_iter().skip(1).collect();
     let mode = mode_from_argv0(&argv0);
     if let Some(reply) = sessions_command(&args) {
@@ -240,10 +240,10 @@ mod tests {
 
     #[test]
     fn mode_is_taken_from_executable_name() {
-        assert_eq!(mode_from_argv0("/tmp/x/fake-hermes"), Mode::Demo);
-        assert_eq!(mode_from_argv0("/tmp/x/fake-hermes-stream"), Mode::Stream);
-        assert_eq!(mode_from_argv0("/tmp/x/fake-hermes-fail"), Mode::Fail);
-        assert_eq!(mode_from_argv0("/tmp/x/fake-hermes-hang"), Mode::Hang);
+        assert_eq!(mode_from_argv0("/tmp/x/fake-lobotomy"), Mode::Demo);
+        assert_eq!(mode_from_argv0("/tmp/x/fake-lobotomy-stream"), Mode::Stream);
+        assert_eq!(mode_from_argv0("/tmp/x/fake-lobotomy-fail"), Mode::Fail);
+        assert_eq!(mode_from_argv0("/tmp/x/fake-lobotomy-hang"), Mode::Hang);
     }
 
     #[test]

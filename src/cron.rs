@@ -1,7 +1,7 @@
 //! `/cron` — routines: CRUD, pause/resume, trigger, run history.
 //!
 //! Native: reads and writes the profile's `cron/jobs.json` (the same store the
-//! Hermes scheduler ticks) and reads run history from `cron/executions.db` with
+//! Lobotomy Labs scheduler ticks) and reads run history from `cron/executions.db` with
 //! `rusqlite` — no child process, no Python gateway. `list`, `show` and
 //! `history` are read-only; `create`, `edit`, `pause`, `resume`, `trigger` and
 //! `remove` are dry-run unless `--apply` is given, and `--apply` is the only
@@ -296,18 +296,18 @@ fn single_target(flags: &Flags, verb: &str) -> Result<String, String> {
 
 // ---------------------------------------------------------------- paths
 
-/// `$HERMES_HOME` when set, else `~/.hermes`.
-fn hermes_root(home: &Path) -> PathBuf {
-    match std::env::var_os("HERMES_HOME") {
+/// `$LOBOTOMY_HOME` when set, else `~/.lobotomy`.
+fn lobotomy_root(home: &Path) -> PathBuf {
+    match std::env::var_os("LOBOTOMY_HOME") {
         Some(v) if !v.is_empty() => PathBuf::from(v),
-        _ => home.join(".hermes"),
+        _ => home.join(".lobotomy"),
     }
 }
 
-/// The profile's cron directory (`$HERMES_HOME/cron` for default,
-/// `$HERMES_HOME/profiles/<profile>/cron` otherwise).
+/// The profile's cron directory (`$LOBOTOMY_HOME/cron` for default,
+/// `$LOBOTOMY_HOME/profiles/<profile>/cron` otherwise).
 pub fn cron_dir(home: &Path, profile: &str) -> PathBuf {
-    let root = hermes_root(home);
+    let root = lobotomy_root(home);
     if profile == "default" { root.join("cron") } else { root.join("profiles").join(profile).join("cron") }
 }
 
@@ -704,7 +704,7 @@ fn save_doc(path: &Path, doc: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
-/// Effective state, matching Hermes's `effective_job_state` (`enabled` wins).
+/// Effective state, matching Lobotomy Labs's `effective_job_state` (`enabled` wins).
 fn effective_state(job: &Value) -> String {
     let stored = job["state"].as_str().unwrap_or("").to_string();
     if stored == "completed" || stored == "error" {
@@ -1167,22 +1167,22 @@ mod tests {
     use std::fs;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-cron-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-cron-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
     }
 
     fn with_home<T>(home: &Path, f: impl FnOnce() -> T) -> T {
-        let saved = std::env::var_os("HERMES_HOME");
-        // SAFETY: tests hold `ENV_LOCK`; no other thread touches HERMES_HOME here.
-        unsafe { std::env::set_var("HERMES_HOME", home.join(".hermes")) };
+        let saved = std::env::var_os("LOBOTOMY_HOME");
+        // SAFETY: tests hold `ENV_LOCK`; no other thread touches LOBOTOMY_HOME here.
+        unsafe { std::env::set_var("LOBOTOMY_HOME", home.join(".lobotomy")) };
         let out = f();
         // SAFETY: see above.
         unsafe {
             match saved {
-                Some(v) => std::env::set_var("HERMES_HOME", v),
-                None => std::env::remove_var("HERMES_HOME"),
+                Some(v) => std::env::set_var("LOBOTOMY_HOME", v),
+                None => std::env::remove_var("LOBOTOMY_HOME"),
             }
         }
         out

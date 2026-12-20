@@ -1,11 +1,11 @@
-# hermes-tui 0.1.0 — release notes
+# lobotomy-tui 0.1.0 — release notes
 
 A ratatui terminal front-end for the Lobotomy stack, in one Rust binary.
 
 ## Highlights
 
-- **Streaming Hermes chat** via the verified one-shot protocol
-  `hermes -p <profile> chat --format stream-json --query-file -` (prompt over stdin, argv array,
+- **Streaming Lobotomy Labs chat** via the verified one-shot protocol
+  `lobotomy -p <profile> chat --format stream-json --query-file -` (prompt over stdin, argv array,
   no shell). Text deltas stream in; `tool_use`/`tool_result` become cards; `result` fills tokens,
   duration and the session id.
 - **Session resume that actually works**: the id from `result` is reused as `--resume <id>` on
@@ -24,7 +24,7 @@ A ratatui terminal front-end for the Lobotomy stack, in one Rust binary.
 
 ## Measured on release day (2026-12-18)
 
-- Hermes Agent v0.23.6 on this machine accepted the argv and streamed `init`, `text "ok"`,
+- Lobotomy Labs Agent v0.23.6 on this machine accepted the argv and streamed `init`, `text "ok"`,
   `result` (29,259 in / 74 out, 10.5 s) for the one-shot probe.
 - A live TUI run over a pty (profile `dev`, prompt "Reply with exactly: ok") showed
   `● streaming` → reply `ok` → `● ready`, 16.7 s, ~31.3k input tokens, 124 output, cache 0,
@@ -33,13 +33,13 @@ A ratatui terminal front-end for the Lobotomy stack, in one Rust binary.
 - `sh examples/demo.sh` (fake engine through a pty) exits 0 and shows the tool card, code block,
   stack panel and `/help`.
 - Gates: fmt, clippy `-D warnings`, 87 tests, rustdoc `-D warnings`, release build, `sh -n`.
-- Cost is shown as `—` because Hermes stream-json `result` carries tokens only; a `cost` or
+- Cost is shown as `—` because Lobotomy Labs stream-json `result` carries tokens only; a `cost` or
   `cost_usd` field, when present, is summed.
 
 ## Known gaps (next)
 
-- One-shot engine cannot answer approval or clarify prompts; `hermes` exits 3 when it needs a
-  human, and the TUI reports that. Live gateway WebSocket support (`hermes gateway attach --json`)
+- One-shot engine cannot answer approval or clarify prompts; `lobotomy` exits 3 when it needs a
+  human, and the TUI reports that. Live gateway WebSocket support (`lobotomy gateway attach --json`)
   is planned for P1: approvals, clarify, rewind, `/btw`, diff cards, session list, subagent
   panels.
 - Not in this release: image attach, lobby group-ask panel, theme files, find bar, mouse
@@ -48,13 +48,13 @@ A ratatui terminal front-end for the Lobotomy stack, in one Rust binary.
 ## Thanks
 
 Inspired by [@noname-tools/noname](https://github.com/noname-tools/noname) — a great terminal
-coding agent (AGPL-3.0-only). This is an independent clean-room implementation for the Hermes
+coding agent (AGPL-3.0-only). This is an independent clean-room implementation for the Lobotomy Labs
 stack; no code was copied and there is no affiliation.
 
 ## Install
 
 ```sh
-./install.sh        # cargo build --release --locked → ~/.local/bin/hermes-tui
-hermes-tui --version
-hermes-tui -p <profile>
+./install.sh        # cargo build --release --locked → ~/.local/bin/lobotomy-tui
+lobotomy-tui --version
+lobotomy-tui -p <profile>
 ```

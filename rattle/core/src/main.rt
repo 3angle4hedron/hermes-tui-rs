@@ -1,4 +1,4 @@
-// Rattle build of the hermes-tui submitted-input dispatch decision. Same `HT1 SUBMIT`
+// Rattle build of the lobotomy-tui submitted-input dispatch decision. Same `HT1 SUBMIT`
 // wire format (../../WIRE.md) and the same decisions as the pure-Rust twin in
 // ../../src/dispatch.rs: both must answer every line of
 // ../../vectors/submit-v1.jsonl identically and agree on the differential sweep.
@@ -14,7 +14,7 @@
 // `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
 // `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
 // `/starmap [all|agents|skills|memory|links] [query]`,
-// `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
+// `/import [list [agent|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <agent|codex> <path>]`,
 // `/cron [verb] [args]`,
 // `/inbox [verb] [args]`,
 // or a plain message. Executing the

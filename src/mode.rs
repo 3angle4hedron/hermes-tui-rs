@@ -1,6 +1,6 @@
 //! Agent modes: chat (talk only), plan (read-only), build (full agent) and
 //! auto (resolve each turn to chat/plan/build). Mirrors the desktop mode picker
-//! and the Hermes `agent.mode` semantics: a mode decides what a turn may do and
+//! and the Lobotomy Labs `agent.mode` semantics: a mode decides what a turn may do and
 //! carries the matching directive into the prompt.
 
 /// The four agent modes, in picker order.
@@ -83,7 +83,7 @@ impl AgentMode {
     }
 
     /// The prompt directive for a concrete mode; empty for build (the default
-    /// the Hermes CLI already runs with).
+    /// the Lobotomy Labs CLI already runs with).
     pub fn directive(&self) -> &'static str {
         match self {
             AgentMode::Build => "",

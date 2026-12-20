@@ -1,4 +1,4 @@
-//! Integration test: the Rust `fake-hermes` engine emits the real stream-json
+//! Integration test: the Rust `fake-lobotomy` engine emits the real stream-json
 //! protocol. Proves argv capture, streaming into the transcript, session id
 //! reuse (`--resume`), model pass-through, `@file` expansion and error exit.
 #![cfg(unix)]
@@ -9,12 +9,12 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hermes_tui::app::{App, AppConfig, Block};
-use hermes_tui::mode::AgentMode;
-use hermes_tui::theme::Theme;
+use lobotomy_tui::app::{App, AppConfig, Block};
+use lobotomy_tui::mode::AgentMode;
+use lobotomy_tui::theme::Theme;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hermes-tui-it-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lobotomy-tui-it-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -23,8 +23,8 @@ fn scratch(name: &str) -> PathBuf {
 /// Copy the Rust fake engine into the scratch dir under a scenario name; the
 /// binary picks its mode from its file name and writes argv.log/prompt.txt there.
 fn fixture(dir: &Path, scenario: &str) -> PathBuf {
-    let exe = dir.join(format!("fake-hermes-{scenario}"));
-    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &exe).unwrap();
+    let exe = dir.join(format!("fake-lobotomy-{scenario}"));
+    fs::copy(env!("CARGO_BIN_EXE_fake-lobotomy"), &exe).unwrap();
     fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
     exe
 }
@@ -35,9 +35,9 @@ fn app_for(dir: &Path, script: &Path) -> App {
         model: None,
         model_label: "fake".to_string(),
         mode: AgentMode::Build,
-        style: hermes_tui::style::WritingStyle::Balanced,
+        style: lobotomy_tui::style::WritingStyle::Balanced,
         cwd: dir.to_path_buf(),
-        hermes: script.to_path_buf(),
+        lobotomy: script.to_path_buf(),
         resume: None,
         stack_enabled: false,
     };
@@ -275,7 +275,7 @@ fn fake_engine_exit_without_result_becomes_error_card() {
     assert!(!app.running);
     match app.blocks.last() {
         Some(Block::Error(msg)) => {
-            assert!(msg.contains("hermes exited (4) without a result"), "{msg}");
+            assert!(msg.contains("lobotomy exited (4) without a result"), "{msg}");
             assert!(msg.contains("provider unreachable"), "stderr tail kept: {msg}");
         }
         other => panic!("expected error card, got {other:?}"),
@@ -316,7 +316,7 @@ fn plan_mode_prepends_directive_and_build_leaves_prompt() {
 
     app.input.set_text("/mode plan".to_string());
     app.submit();
-    assert_eq!(app.mode, hermes_tui::mode::AgentMode::Plan);
+    assert_eq!(app.mode, lobotomy_tui::mode::AgentMode::Plan);
     submit_started(&mut app, "survey the repo");
     wait_until_idle(&mut app, Duration::from_secs(5));
     let prompt = fs::read_to_string(&prompt_file).unwrap();

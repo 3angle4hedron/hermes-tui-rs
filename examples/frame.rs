@@ -1,4 +1,4 @@
-//! Render one real `hermes-tui` frame from a recorded stream-json fixture and
+//! Render one real `lobotomy-tui` frame from a recorded stream-json fixture and
 //! write it as a self-contained HTML page (used for `docs/img/hero.png`).
 //!
 //! The frame comes from the crate's own `App` + `ui::draw` on ratatui's
@@ -8,12 +8,12 @@
 use std::fmt::Write as FmtWrite;
 use std::path::PathBuf;
 
-use hermes_tui::app::{App, AppConfig, Block};
-use hermes_tui::engine::profile_default_model;
-use hermes_tui::event::parse_event_line;
-use hermes_tui::stack::{StackState, collect_entries};
-use hermes_tui::theme::{Theme, by_name};
-use hermes_tui::ui;
+use lobotomy_tui::app::{App, AppConfig, Block};
+use lobotomy_tui::engine::profile_default_model;
+use lobotomy_tui::event::parse_event_line;
+use lobotomy_tui::stack::{StackState, collect_entries};
+use lobotomy_tui::theme::{Theme, by_name};
+use lobotomy_tui::ui;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -84,7 +84,7 @@ fn html(buf: &Buffer, theme: &Theme, caption: &str) -> String {
 
     format!(
         r#"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>hermes-tui — {caption}</title>
+<html lang="en"><head><meta charset="utf-8"><title>lobotomy-tui — {caption}</title>
 <style>
   html,body{{margin:0;height:100%;background:#070b14;}}
   body{{display:flex;align-items:center;justify-content:center;font-family:'DejaVu Sans','Liberation Sans',sans-serif;}}
@@ -95,14 +95,14 @@ fn html(buf: &Buffer, theme: &Theme, caption: &str) -> String {
   .term{{background:{bg};border-radius:14px;padding:20px 22px;box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.07);overflow:hidden;}}
   pre{{margin:0;font-family:'DejaVu Sans Mono','Liberation Mono',monospace;font-size:13.2px;line-height:1.36;color:{fg};white-space:pre;letter-spacing:0;}}
 </style></head><body><div class="wrap">
-  <div class="bar"><span class="dot" style="background:#f7768e"></span><span class="dot" style="background:#e0af68"></span><span class="dot" style="background:#9ece6a"></span><span>hermes-tui {version} · theme {theme_name}</span><span class="caption">{caption}</span></div>
+  <div class="bar"><span class="dot" style="background:#f7768e"></span><span class="dot" style="background:#e0af68"></span><span class="dot" style="background:#9ece6a"></span><span>lobotomy-tui {version} · theme {theme_name}</span><span class="caption">{caption}</span></div>
   <div class="term"><pre>{rows}</pre></div>
 </div></body></html>
 "#,
         caption = caption,
         bg = bg,
         fg = fg,
-        version = hermes_tui::VERSION,
+        version = lobotomy_tui::VERSION,
         theme_name = theme.name,
         rows = rows_html
     )
@@ -121,10 +121,10 @@ fn main() {
         profile: "dev".to_string(),
         model: None,
         model_label: model,
-        mode: hermes_tui::mode::AgentMode::Build,
-        style: hermes_tui::style::WritingStyle::Balanced,
+        mode: lobotomy_tui::mode::AgentMode::Build,
+        style: lobotomy_tui::style::WritingStyle::Balanced,
         cwd: root,
-        hermes: PathBuf::from("hermes"),
+        lobotomy: PathBuf::from("lobotomy"),
         resume: None,
         stack_enabled: false,
     };

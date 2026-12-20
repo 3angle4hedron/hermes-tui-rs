@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use hermes_tui::dispatch::{
+use lobotomy_tui::dispatch::{
     CommandAction, MAX_REQUEST_BYTES, SubmitAction, decode_response, encode_request, encode_response, handle_bytes,
     rattle_bin, twin_decide,
 };
@@ -68,12 +68,12 @@ fn expected(v: &Value) -> SubmitAction {
 }
 
 /// The Rattle binary, or None when it has not been built. `check.sh` exports
-/// `HERMES_TUI_REQUIRE_RATTLE=1`, which makes a missing binary fatal.
+/// `LOBOTOMY_TUI_REQUIRE_RATTLE=1`, which makes a missing binary fatal.
 fn rattle_or_skip() -> Option<PathBuf> {
     match rattle_bin() {
         Some(p) => Some(p),
         None => {
-            if std::env::var("HERMES_TUI_REQUIRE_RATTLE").ok().as_deref() == Some("1") {
+            if std::env::var("LOBOTOMY_TUI_REQUIRE_RATTLE").ok().as_deref() == Some("1") {
                 panic!("rattle binary missing: run rattle/build.sh");
             }
             eprintln!("rattle binary not built; vectors ran on the twin only");
@@ -100,7 +100,7 @@ fn vectors_match_twin_and_rattle() {
     let vectors = load_vectors();
     assert!(vectors.len() >= 100, "only {} vectors", vectors.len());
     let rattle = rattle_or_skip();
-    let twin_bin = PathBuf::from(env!("CARGO_BIN_EXE_hermes-tui-core-twin"));
+    let twin_bin = PathBuf::from(env!("CARGO_BIN_EXE_lobotomy-tui-core-twin"));
     let mut twin_cases = 0usize;
     let mut rattle_cases = 0usize;
     for v in &vectors {
@@ -187,7 +187,7 @@ fn malformed_requests_are_refused_on_both_sides() {
     too_large[0] = b'H';
     cases.push((too_large, "ERR too_large\n"));
 
-    let twin_bin = PathBuf::from(env!("CARGO_BIN_EXE_hermes-tui-core-twin"));
+    let twin_bin = PathBuf::from(env!("CARGO_BIN_EXE_lobotomy-tui-core-twin"));
     let rattle = rattle_or_skip();
     for (i, (input, expect)) in cases.iter().enumerate() {
         assert_eq!(handle_bytes(input), *expect, "malformed case {i}: twin in-process");

@@ -1,12 +1,12 @@
 # Security
 
-## What hermes-tui touches
+## What lobotomy-tui touches
 
 | Asset / action | Access |
 | --- | --- |
-| `hermes` binary | spawned once per message from an argv array; never through a shell |
+| `lobotomy` binary | spawned once per message from an argv array; never through a shell |
 | prompt text | written to the child's stdin (`--query-file -`), then the pipe is closed |
-| `~/.hermes/profiles/` | listed for `/profile`; `profiles/<name>/config.yaml` read for `model.default` |
+| `~/.lobotomy/profiles/` | listed for `/profile`; `profiles/<name>/config.yaml` read for `model.default` |
 | `@file` targets | read only when named as `@path` in a submitted message; 16 KiB/file, 48 KiB/message |
 | `http://127.0.0.1:8788/health`, `http://127.0.0.1:8790/health` | loopback HTTP GET with 800 ms timeout; 64 KiB cap |
 | `littlebit`, `free-council` CLIs | run with fixed argv, stdin closed, stdout/stderr captured, hard timeout |
@@ -18,8 +18,8 @@ sockets. There is no phone relay, self-updater, PTY screen-scraping or nested ag
 
 ## Trust boundaries
 
-- **Hermes owns the model, tools and sessions.** Anything Hermes can read or run is outside
-  this front-end's control; `hermes-tui` only displays what the child writes to stdout.
+- **Lobotomy Labs owns the model, tools and sessions.** Anything Lobotomy Labs can read or run is outside
+  this front-end's control; `lobotomy-tui` only displays what the child writes to stdout.
 - **Child is treated as untrusted output.** Stream lines are parsed as JSON with unknown fields
   ignored; non-JSON lines are dropped; ANSI escape sequences from the child are never written to
   the terminal (text is rendered as ratatui `Span`s, so escape bytes cannot drive the terminal).
@@ -32,17 +32,17 @@ sockets. There is no phone relay, self-updater, PTY screen-scraping or nested ag
 - **Bounded input from disk.** `@file` reads are capped per file and per message and cut on UTF-8
   boundaries. A huge file cannot exhaust memory or argv limits.
 - **Process hygiene.** On Unix the child runs in its own process group; Ctrl-C/Esc and `Drop`
-  send `SIGKILL` to the group, so tool subprocesses started by Hermes cannot outlive the turn.
+  send `SIGKILL` to the group, so tool subprocesses started by Lobotomy Labs cannot outlive the turn.
   Stdin is closed after the prompt, and stderr/stdout are read on dedicated threads so a chatty
   child cannot deadlock on a full pipe.
 
 ## What could still go wrong
 
-- **Hermes runs with your privileges.** A prompt injection or tool call that Hermes executes has
-  the same reach as running `hermes` yourself. One-shot stream-json runs exit 3 rather than
+- **Lobotomy Labs runs with your privileges.** A prompt injection or tool call that Lobotomy Labs executes has
+  the same reach as running `lobotomy` yourself. One-shot stream-json runs exit 3 rather than
   prompting for approval; a wrapped binary could pass `--yolo`, which the TUI does not add.
 - **Attached files enter the model prompt.** `@path` contents are sent to whatever provider the
-  Hermes profile uses. Do not attach files you would not paste into that provider.
+  Lobotomy Labs profile uses. Do not attach files you would not paste into that provider.
 - **The stack panel executes `littlebit` and `free-council` from `PATH`.** A rogue binary earlier
   on `PATH` would run when the panel refreshes. Put trusted directories first in `PATH`.
 - **Terminal restoration on hard kills.** `SIGKILL` to the TUI itself cannot run cleanup; the
@@ -52,6 +52,6 @@ sockets. There is no phone relay, self-updater, PTY screen-scraping or nested ag
 ## Reporting
 
 Open a private security advisory on the GitHub repository
-(https://github.com/Lobotomy-Labs/hermes-tui-rs/security/advisories/new) with reproduction
-steps and the version (`hermes-tui --version`). Please do not include real keys or private session
+(https://github.com/Lobotomy-Labs/lobotomy-tui-rs/security/advisories/new) with reproduction
+steps and the version (`lobotomy-tui --version`). Please do not include real keys or private session
 transcripts in the report.

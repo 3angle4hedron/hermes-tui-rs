@@ -1,4 +1,4 @@
-//! Command-line parsing for `hermes-tui` (hand-rolled; no argument crate).
+//! Command-line parsing for `lobotomy-tui` (hand-rolled; no argument crate).
 
 use std::path::PathBuf;
 
@@ -9,11 +9,11 @@ use crate::theme::DEFAULT_THEME;
 /// Parsed command line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Args {
-    /// Hermes profile passed as `-p <profile>`.
+    /// Lobotomy Labs profile passed as `-p <profile>`.
     pub profile: String,
     /// Session id (or `latest`) resumed on the first message.
     pub resume: Option<String>,
-    /// Model override passed to `hermes chat --model`.
+    /// Model override passed to `lobotomy chat --model`.
     pub model: Option<String>,
     /// Agent mode for this session (chat | plan | build | auto).
     pub mode: AgentMode,
@@ -21,8 +21,8 @@ pub struct Args {
     pub style: WritingStyle,
     /// Working directory for the chat and `@file` paths.
     pub cwd: PathBuf,
-    /// `hermes` binary path or name.
-    pub hermes: PathBuf,
+    /// `lobotomy` binary path or name.
+    pub lobotomy: PathBuf,
     /// Start with the stack panel hidden.
     pub no_stack: bool,
     /// Built-in theme name.
@@ -47,20 +47,20 @@ pub enum Parsed {
 /// Help text printed by `--help`.
 pub fn help_text() -> String {
     format!(
-        "hermes-tui {} — terminal front-end for the Lobotomy stack
+        "lobotomy-tui {} — terminal front-end for the Lobotomy stack
 
 USAGE:
-    hermes-tui [OPTIONS]
+    lobotomy-tui [OPTIONS]
 
 OPTIONS:
-    -p, --profile <NAME>   Hermes profile passed to `hermes -p <NAME>` (default: $HERMES_PROFILE or \"default\")
+    -p, --profile <NAME>   Lobotomy Labs profile passed to `lobotomy -p <NAME>` (default: $LOBOTOMY_PROFILE or \"default\")
         --resume <ID>      Resume a session id, or \"latest\", on the first message
-    -m, --model <ID>       Model override passed to `hermes chat --model`
+    -m, --model <ID>       Model override passed to `lobotomy chat --model`
         --mode <NAME>      Agent mode: chat, plan, build (default), auto
         --style <NAME>     Writing style: concise, balanced (default), creative, formal, technical,
                            academic, playful, persuasive, custom
         --cwd <DIR>        Working directory for chat and @file paths (default: current directory)
-        --hermes <PATH>    Path to the hermes binary (default: $HERMES_BIN or \"hermes\" on PATH)
+        --lobotomy <PATH>    Path to the lobotomy binary (default: $LOBOTOMY_BIN or \"lobotomy\" on PATH)
         --theme <NAME>     Theme: midnight (default), ember, paper
         --no-stack         Start with the stack health panel hidden (toggle with /stack)
     -h, --help             Show this help
@@ -93,7 +93,7 @@ where
     let mut mode: Option<AgentMode> = None;
     let mut style: Option<WritingStyle> = None;
     let mut cwd: Option<PathBuf> = None;
-    let mut hermes: Option<PathBuf> = None;
+    let mut lobotomy: Option<PathBuf> = None;
     let mut no_stack = false;
     let mut theme: Option<String> = None;
     let mut help = false;
@@ -143,10 +143,10 @@ where
                 }
             }
             "--cwd" => cwd = Some(PathBuf::from(take_value(&flag)?)),
-            "--hermes" => hermes = Some(PathBuf::from(take_value(&flag)?)),
+            "--lobotomy" => lobotomy = Some(PathBuf::from(take_value(&flag)?)),
             "--theme" => theme = Some(take_value(&flag)?),
             other => {
-                return Err(format!("unknown argument: {other}\n\nRun `hermes-tui --help`."));
+                return Err(format!("unknown argument: {other}\n\nRun `lobotomy-tui --help`."));
             }
         }
         i += 1;
@@ -165,9 +165,10 @@ where
         Some(dir) => current.join(dir),
         None => current,
     };
-    let hermes =
-        hermes.or_else(|| std::env::var_os("HERMES_BIN").map(PathBuf::from)).unwrap_or_else(|| PathBuf::from("hermes"));
-    let profile = profile.unwrap_or_else(|| env_or("HERMES_PROFILE", "default"));
+    let lobotomy = lobotomy
+        .or_else(|| std::env::var_os("LOBOTOMY_BIN").map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("lobotomy"));
+    let profile = profile.unwrap_or_else(|| env_or("LOBOTOMY_PROFILE", "default"));
     let theme = theme.unwrap_or_else(|| DEFAULT_THEME.to_string());
 
     Ok(Parsed::Run(Args {
@@ -177,7 +178,7 @@ where
         mode: mode.unwrap_or_default(),
         style: style.unwrap_or_default(),
         cwd,
-        hermes,
+        lobotomy,
         no_stack,
         theme,
         help,
@@ -208,7 +209,7 @@ mod tests {
         assert!(a.model.is_none());
         assert!(!a.no_stack);
         assert_eq!(a.theme, "midnight");
-        assert_eq!(a.hermes, PathBuf::from("hermes"));
+        assert_eq!(a.lobotomy, PathBuf::from("lobotomy"));
         assert_eq!(a.mode, AgentMode::Build);
         assert_eq!(a.style, WritingStyle::Balanced);
     }
@@ -224,8 +225,8 @@ mod tests {
             "acme/m1",
             "--cwd",
             "/tmp",
-            "--hermes",
-            "/opt/hermes",
+            "--lobotomy",
+            "/opt/lobotomy",
             "--theme",
             "ember",
             "--mode",
@@ -238,7 +239,7 @@ mod tests {
         assert_eq!(a.resume.as_deref(), Some("local-1"));
         assert_eq!(a.model.as_deref(), Some("acme/m1"));
         assert_eq!(a.cwd, PathBuf::from("/tmp"));
-        assert_eq!(a.hermes, PathBuf::from("/opt/hermes"));
+        assert_eq!(a.lobotomy, PathBuf::from("/opt/lobotomy"));
         assert_eq!(a.theme, "ember");
         assert_eq!(a.mode, AgentMode::Plan);
         assert_eq!(a.style, WritingStyle::Concise);
@@ -295,7 +296,7 @@ mod tests {
             "--mode",
             "--style",
             "--cwd",
-            "--hermes",
+            "--lobotomy",
             "--no-stack",
             "--theme",
             "--version",

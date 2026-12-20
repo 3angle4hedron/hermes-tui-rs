@@ -1,6 +1,6 @@
 //! Writing styles: concise, balanced, creative, formal, technical, academic,
 //! playful, persuasive and custom. Mirrors the desktop style picker and the
-//! Hermes `session.style` semantics: a style carries the matching directive
+//! Lobotomy Labs `session.style` semantics: a style carries the matching directive
 //! into the prompt; balanced (the default) leaves the prompt untouched.
 
 /// The nine writing styles, in picker order.
@@ -115,7 +115,7 @@ impl WritingStyle {
     }
 
     /// The prompt directive for a style; empty for balanced (the default the
-    /// Hermes CLI already runs with) and for custom with no description.
+    /// Lobotomy Labs CLI already runs with) and for custom with no description.
     pub fn directive(&self, custom: &str) -> String {
         match self {
             WritingStyle::Balanced => String::new(),

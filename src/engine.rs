@@ -1,10 +1,10 @@
-//! Engine: spawns `hermes chat` per message and streams events back.
+//! Engine: spawns `lobotomy chat` per message and streams events back.
 //!
 //! The child is always spawned from an argv array (never through a shell),
 //! with the verified one-shot streaming flags:
 //!
 //! ```text
-//! hermes -p <profile> chat --format stream-json --query-file - [--model <id>] [--resume <id|latest>]
+//! lobotomy -p <profile> chat --format stream-json --query-file - [--model <id>] [--resume <id|latest>]
 //! ```
 //!
 //! The prompt is written to the child's stdin (`--query-file -`), so prompts
@@ -13,7 +13,7 @@
 //! reused as `--resume <id>` on the next message.
 //!
 //! On Unix the child is started in its own process group (`process_group(0)`)
-//! so stopping a turn kills the whole tree (Hermes tool subprocesses included)
+//! so stopping a turn kills the whole tree (Lobotomy Labs tool subprocesses included)
 //! rather than orphaning them.
 
 use std::io::{BufRead, BufReader, Write};
@@ -45,9 +45,9 @@ pub enum TurnMessage {
 /// Engine configuration.
 #[derive(Clone, Debug)]
 pub struct EngineConfig {
-    /// `hermes` binary (path or name resolved on `PATH`).
+    /// `lobotomy` binary (path or name resolved on `PATH`).
     pub binary: PathBuf,
-    /// Hermes profile passed as `-p <profile>`.
+    /// Lobotomy Labs profile passed as `-p <profile>`.
     pub profile: String,
     /// Optional model override passed as `--model <id>` after `chat`.
     pub model: Option<String>,
@@ -55,7 +55,7 @@ pub struct EngineConfig {
     pub cwd: PathBuf,
 }
 
-/// One-shot Hermes engine.
+/// One-shot Lobotomy Labs engine.
 #[derive(Clone, Debug)]
 pub struct Engine {
     cfg: EngineConfig,
@@ -105,7 +105,7 @@ impl Engine {
     }
 
     /// Spawn one turn. The prompt is written to the child's stdin and the pipe
-    /// is closed immediately so the one-shot `hermes` run cannot wait on it.
+    /// is closed immediately so the one-shot `lobotomy` run cannot wait on it.
     pub fn start_turn(&self, prompt: &str, resume: Option<&str>) -> std::io::Result<Turn> {
         let argv = self.args(resume);
         let mut command = Command::new(&self.cfg.binary);
@@ -220,7 +220,7 @@ impl Drop for Turn {
     }
 }
 
-/// Resolve a `hermes` binary: an explicit path is checked directly, a bare
+/// Resolve a `lobotomy` binary: an explicit path is checked directly, a bare
 /// name is searched on `PATH`.
 pub fn resolve_binary(binary: &Path) -> Option<PathBuf> {
     if binary.components().count() > 1 || binary.is_absolute() {
@@ -238,11 +238,11 @@ pub fn resolve_binary(binary: &Path) -> Option<PathBuf> {
 }
 
 /// Best-effort read of the profile's configured default model from
-/// `~/.hermes/profiles/<profile>/config.yaml` or `~/.hermes/config.yaml`.
+/// `~/.lobotomy/profiles/<profile>/config.yaml` or `~/.lobotomy/config.yaml`.
 pub fn profile_default_model(profile: &str, home: &Path) -> Option<String> {
     let candidates = [
-        home.join(".hermes").join("profiles").join(profile).join("config.yaml"),
-        home.join(".hermes").join("config.yaml"),
+        home.join(".lobotomy").join("profiles").join(profile).join("config.yaml"),
+        home.join(".lobotomy").join("config.yaml"),
     ];
     for path in candidates {
         if let Some(model) = model_default_in_yaml(&path) {
@@ -274,10 +274,10 @@ fn model_default_in_yaml(path: &Path) -> Option<String> {
     None
 }
 
-/// Whether a line looks like a Hermes "needs a human" exit (code 3).
+/// Whether a line looks like a Lobotomy Labs "needs a human" exit (code 3).
 pub fn exit_hint(code: Option<i32>) -> &'static str {
     match code {
-        Some(3) => " (exit 3: hermes needed a human response; retry with --yolo or use the gateway mode)",
+        Some(3) => " (exit 3: lobotomy needed a human response; retry with --yolo or use the gateway mode)",
         _ => "",
     }
 }
@@ -287,7 +287,7 @@ mod tests {
     use super::*;
 
     fn engine(model: Option<&str>) -> Engine {
-        Engine::new(PathBuf::from("hermes"), "dev".to_string(), model.map(str::to_string), PathBuf::from("/tmp"))
+        Engine::new(PathBuf::from("lobotomy"), "dev".to_string(), model.map(str::to_string), PathBuf::from("/tmp"))
     }
 
     #[test]
@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn resolve_rejects_missing_path() {
-        assert!(resolve_binary(Path::new("/definitely/not/here/hermes")).is_none());
+        assert!(resolve_binary(Path::new("/definitely/not/here/lobotomy")).is_none());
     }
 
     #[test]
@@ -330,11 +330,11 @@ mod tests {
 
     #[test]
     fn reads_model_default_from_yaml() {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-yaml-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-yaml-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join(".hermes").join("profiles").join("work")).unwrap();
+        std::fs::create_dir_all(dir.join(".lobotomy").join("profiles").join("work")).unwrap();
         std::fs::write(
-            dir.join(".hermes").join("profiles").join("work").join("config.yaml"),
+            dir.join(".lobotomy").join("profiles").join("work").join("config.yaml"),
             "agent:\n  max_turns: 10\nmodel:\n  default: \"acme/model-1\"\n  provider: acme\n",
         )
         .unwrap();

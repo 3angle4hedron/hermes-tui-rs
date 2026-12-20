@@ -1,5 +1,5 @@
 //! Parser for the newline-delimited JSON stream emitted by
-//! `hermes chat -q … --format stream-json`.
+//! `lobotomy chat -q … --format stream-json`.
 //!
 //! The protocol is `system/init` → `text` deltas / `tool_use` / `tool_result`
 //! → one terminal `result`. Unknown event types and non-JSON lines are
@@ -90,7 +90,7 @@ pub enum Event {
         name: String,
         /// Call id when present.
         id: Option<String>,
-        /// Tool output (already capped by Hermes at 5000 chars).
+        /// Tool output (already capped by Lobotomy Labs at 5000 chars).
         output: String,
         /// Wall-clock duration of the tool call.
         duration_ms: Option<u64>,
@@ -323,7 +323,7 @@ pub fn parse_event_line(line: &str) -> Option<Event> {
 }
 
 /// Extract the session id from one stderr line, matching `session_id: <id>` or
-/// `Session: <id>` as printed by Hermes after a run.
+/// `Session: <id>` as printed by Lobotomy Labs after a run.
 pub fn session_id_from_stderr(line: &str) -> Option<String> {
     let t = line.trim();
     for prefix in ["session_id:", "Session:"] {

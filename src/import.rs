@@ -1,12 +1,12 @@
-//! `/import` — session import from Claude Code / Codex.
+//! `/import` — session import from an agent CLI / Codex.
 //!
-//! Foreign histories are read-only: Claude Code session logs under
+//! Foreign histories are read-only: agent CLI session logs under
 //! `~/.claude/projects/*/*.jsonl` (`CLAUDE_CONFIG_DIR` relocates the root) and
 //! Codex CLI rollouts under `~/.codex/sessions/**/rollout-*.jsonl`
 //! (`CODEX_HOME` relocates the root). Listing and preview are dry-run; the only
 //! write path is `/import --apply`, which inserts one session row and its
 //! messages into the profile's `state.db` with `origin_json.imported_from`
-//! provenance — the same shape Hermes's own foreign import writes, so a re-import
+//! provenance — the same shape Lobotomy Labs's own foreign import writes, so a re-import
 //! is recognised and returns the existing id.
 
 use std::fs;
@@ -29,31 +29,31 @@ const PREVIEW_MESSAGES: usize = 40;
 
 /// Usage line for every `/import` form.
 pub const USAGE: &str =
-    "usage: /import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]";
+    "usage: /import [list [agent|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <agent|codex> <path>]";
 
 /// Which foreign agent wrote the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
-    /// Claude Code (`~/.claude/projects`).
-    Claude,
+    /// Agent CLI (`~/.claude/projects`).
+    Agent,
     /// Codex CLI (`~/.codex/sessions`).
     Codex,
 }
 
 impl Source {
-    /// Parse a source name (`claude` or `codex`).
+    /// Parse a source name (`agent` or `codex`).
     pub fn parse(s: &str) -> Option<Source> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "claude" | "claude-code" => Some(Source::Claude),
+            "agent" | "agent-cli" | "claude" | "claude-code" => Some(Source::Agent),
             "codex" | "codex-cli" => Some(Source::Codex),
             _ => None,
         }
     }
 
-    /// Short source key (`claude` / `codex`).
+    /// Short source key (`agent` / `codex`).
     pub fn key(self) -> &'static str {
         match self {
-            Source::Claude => "claude",
+            Source::Agent => "agent",
             Source::Codex => "codex",
         }
     }
@@ -61,7 +61,7 @@ impl Source {
     /// Human label shown in listings and titles.
     pub fn label(self) -> &'static str {
         match self {
-            Source::Claude => "Claude Code",
+            Source::Agent => "Agent CLI",
             Source::Codex => "Codex CLI",
         }
     }
@@ -69,7 +69,7 @@ impl Source {
     /// `source` / `imported_from.tool` value written to `state.db`.
     pub fn tool(self) -> &'static str {
         match self {
-            Source::Claude => "claude-code",
+            Source::Agent => "agent-cli",
             Source::Codex => "codex-cli",
         }
     }
@@ -136,7 +136,7 @@ pub enum Target {
 /// One parsed `/import` invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
-    /// `/import [list] [claude|codex] [limit]`.
+    /// `/import [list] [agent|codex] [limit]`.
     List {
         /// Optional source filter.
         source: Option<Source>,
@@ -158,7 +158,7 @@ pub enum Action {
 /// Outcome of a real import.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
-    /// Hermes session id.
+    /// Lobotomy Labs session id.
     pub id: String,
     /// Stored session title.
     pub title: String,
@@ -187,7 +187,7 @@ pub fn parse(arg: &str) -> Result<Action, String> {
                     source = Some(s);
                 } else if let Ok(n) = tok.parse::<usize>() {
                     if !(1..=500).contains(&n) {
-                        return Err(format!("usage: /import list [claude|codex] [1..=500]\n{USAGE}"));
+                        return Err(format!("usage: /import list [agent|codex] [1..=500]\n{USAGE}"));
                     }
                     limit = n;
                 } else {
@@ -254,7 +254,7 @@ fn env_override(name: &str) -> Option<PathBuf> {
 /// The directory searched for one source's logs.
 pub fn source_root(home: &Path, source: Source) -> PathBuf {
     match source {
-        Source::Claude => {
+        Source::Agent => {
             let base = env_override("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude"));
             base.join("projects")
         }
@@ -307,7 +307,7 @@ pub fn log_paths(home: &Path, source: Source) -> Vec<PathBuf> {
     let root = source_root(home, source);
     let mut paths = Vec::new();
     match source {
-        Source::Claude => collect_files(&root, source, &mut paths),
+        Source::Agent => collect_files(&root, source, &mut paths),
         Source::Codex => codex_logs(&root, &mut paths),
     }
     paths
@@ -465,7 +465,7 @@ fn first_user_line(turns: &[Turn]) -> Option<String> {
     None
 }
 
-fn parse_claude(path: &Path) -> ForeignSession {
+fn parse_agent(path: &Path) -> ForeignSession {
     let mut raw = Vec::new();
     let mut cwd = None;
     let mut foreign_id = None;
@@ -500,7 +500,7 @@ fn parse_claude(path: &Path) -> ForeignSession {
     }
     let turns = merge_turns(raw);
     ForeignSession {
-        source: Source::Claude,
+        source: Source::Agent,
         path: path.to_path_buf(),
         mtime: mtime_of(path),
         cwd,
@@ -556,7 +556,7 @@ fn parse_codex(path: &Path) -> ForeignSession {
 
 fn parse_file(source: Source, path: &Path) -> Result<ForeignSession, String> {
     let session = match source {
-        Source::Claude => parse_claude(path),
+        Source::Agent => parse_agent(path),
         Source::Codex => parse_codex(path),
     };
     if session.turns.is_empty() {
@@ -568,9 +568,9 @@ fn parse_file(source: Source, path: &Path) -> Result<ForeignSession, String> {
 /// All readable foreign sessions across both tools, newest first.
 pub fn gather(home: &Path, source: Option<Source>) -> Vec<ForeignSession> {
     let sources: &[Source] = match source {
-        Some(Source::Claude) => &[Source::Claude],
+        Some(Source::Agent) => &[Source::Agent],
         Some(Source::Codex) => &[Source::Codex],
-        None => &[Source::Claude, Source::Codex],
+        None => &[Source::Agent, Source::Codex],
     };
     let mut out = Vec::new();
     for &src in sources {
@@ -591,7 +591,7 @@ fn infer_source(path: &Path) -> Option<Source> {
     let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let mut source = None;
     if p.contains("/.claude/") || (p.ends_with(".jsonl") && p.contains("claude")) {
-        source = Some(Source::Claude);
+        source = Some(Source::Agent);
     }
     if p.contains("/.codex/") || name.starts_with("rollout-") {
         source = Some(Source::Codex);
@@ -615,7 +615,7 @@ fn resolve_target(home: &Path, target: &Target) -> Result<(Option<usize>, Foreig
             }
             let source = source
                 .or_else(|| infer_source(&path))
-                .ok_or_else(|| "cannot infer source from path; use /import --apply claude|codex <path>".to_string())?;
+                .ok_or_else(|| "cannot infer source from path; use /import --apply agent|codex <path>".to_string())?;
             let session = parse_file(source, &path)?;
             Ok((None, session))
         }
@@ -669,7 +669,7 @@ pub fn list(home: &Path, source: Option<Source>, limit: usize) -> Result<String,
     if all.is_empty() {
         let where_ = match source {
             Some(s) => s.label().to_string(),
-            None => "Claude Code or Codex CLI".to_string(),
+            None => "Agent CLI or Codex CLI".to_string(),
         };
         return Ok(format!("No {where_} sessions found on this machine."));
     }
@@ -935,7 +935,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-import-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-import-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -964,7 +964,7 @@ mod tests {
         .unwrap();
     }
 
-    fn write_claude(home: &Path, dir: &str, name: &str, body: &str) -> PathBuf {
+    fn write_agent(home: &Path, dir: &str, name: &str, body: &str) -> PathBuf {
         let path = home.join(".claude").join("projects").join(dir).join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, body).unwrap();
@@ -978,10 +978,10 @@ mod tests {
         path
     }
 
-    const CLAUDE_LOG: &str = concat!(
+    const AGENT_LOG: &str = concat!(
         "{\"type\":\"summary\",\"summary\":\"Pricing review\"}\n",
-        "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"claude-1\",\"message\":{\"role\":\"user\",\"content\":\"<system-reminder>ctx</system-reminder>\"}}\n",
-        "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"claude-1\",\"message\":{\"role\":\"user\",\"content\":\"How should we price it?\"}}\n",
+        "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"agent-1\",\"message\":{\"role\":\"user\",\"content\":\"<system-reminder>ctx</system-reminder>\"}}\n",
+        "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"agent-1\",\"message\":{\"role\":\"user\",\"content\":\"How should we price it?\"}}\n",
         "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"hmm\"},{\"type\":\"text\",\"text\":\"Start with value.\"},{\"type\":\"tool_use\",\"name\":\"read_file\"}]}}\n",
         "{\"type\":\"user\",\"isMeta\":true,\"message\":{\"role\":\"user\",\"content\":\"meta skip\"}}\n",
         "{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"role\":\"assistant\",\"content\":\"sidechain skip\"}}\n",
@@ -996,14 +996,14 @@ mod tests {
     );
 
     #[test]
-    fn parses_claude_and_codex_logs() {
+    fn parses_agent_and_codex_logs() {
         let home = scratch("parse");
-        let claude = write_claude(&home, "proj", "s1.jsonl", CLAUDE_LOG);
+        let agent = write_agent(&home, "proj", "s1.jsonl", AGENT_LOG);
         let codex = write_codex(&home, "2026/rollout-1.jsonl", CODEX_LOG);
-        let c = parse_file(Source::Claude, &claude).unwrap();
+        let c = parse_file(Source::Agent, &agent).unwrap();
         assert_eq!(c.title.as_deref(), Some("Pricing review"));
         assert_eq!(c.cwd.as_deref(), Some("/tmp/proj"));
-        assert_eq!(c.foreign_id.as_deref(), Some("claude-1"));
+        assert_eq!(c.foreign_id.as_deref(), Some("agent-1"));
         assert_eq!(c.turns.len(), 3);
         assert_eq!(c.turns[0].content, "How should we price it?");
         assert_eq!(c.turns[1].content, "Start with value.\n\n[ran tool: read_file]");
@@ -1038,9 +1038,9 @@ mod tests {
         assert_eq!(parse("2").unwrap(), Action::Preview { target: Target::Index(2) });
         assert_eq!(parse("--apply 3").unwrap(), Action::Import { target: Target::Index(3) });
         assert_eq!(
-            parse("--apply claude /tmp/a.jsonl").unwrap(),
+            parse("--apply agent /tmp/a.jsonl").unwrap(),
             Action::Import {
-                target: Target::File { source: Some(Source::Claude), path: PathBuf::from("/tmp/a.jsonl") }
+                target: Target::File { source: Some(Source::Agent), path: PathBuf::from("/tmp/a.jsonl") }
             }
         );
         assert!(parse("--apply 0").is_err());
@@ -1054,16 +1054,16 @@ mod tests {
         let _lock2 = IMPORT_ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("flow");
         let _env = EnvGuard::set(&[("CLAUDE_CONFIG_DIR", None), ("CODEX_HOME", None)]);
-        let _hermes = sessions::HermesHomeGuard::set(&home);
+        let _lobotomy = sessions::LobotomyLabsHomeGuard::set(&home);
         seed_db(&home);
-        let claude = write_claude(&home, "proj", "s1.jsonl", CLAUDE_LOG);
+        let agent = write_agent(&home, "proj", "s1.jsonl", AGENT_LOG);
         write_codex(&home, "2026/rollout-1.jsonl", CODEX_LOG);
-        // Make the Claude log strictly newer so index 1 is deterministic.
+        // Make the agent log strictly newer so index 1 is deterministic.
         let now = SystemTime::now();
-        let _ = fs::File::options().write(true).open(&claude).unwrap().set_modified(now);
+        let _ = fs::File::options().write(true).open(&agent).unwrap().set_modified(now);
 
         let listed = list(&home, None, 20).unwrap();
-        assert!(listed.contains("Claude Code"), "{listed}");
+        assert!(listed.contains("Agent CLI"), "{listed}");
         assert!(listed.contains("Pricing review"), "{listed}");
         assert!(listed.contains("Codex CLI"), "{listed}");
         let all = gather(&home, None);
@@ -1085,7 +1085,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(count, 3);
-        assert_eq!(source, "claude-code");
+        assert_eq!(source, "agent-cli");
         assert!(origin.contains("imported_from"), "{origin}");
         let msgs: Vec<(String, String)> = conn
             .prepare("SELECT role, content FROM messages WHERE session_id = ?1 ORDER BY display_order")
@@ -1105,8 +1105,8 @@ mod tests {
         assert!(after.contains("already imported"), "{after}");
 
         // A second session with the same title gets the id suffix.
-        let dup_body = CLAUDE_LOG.replace("claude-1", "claude-2");
-        let dup_path = write_claude(&home, "proj", "s2.jsonl", &dup_body);
+        let dup_body = AGENT_LOG.replace("agent-1", "agent-2");
+        let dup_path = write_agent(&home, "proj", "s2.jsonl", &dup_body);
         let dup = apply(&home, "default", &Target::File { source: None, path: dup_path }).unwrap();
         assert!(!dup.already);
         assert!(dup.title.ends_with(&format!("({})", &dup.id[dup.id.len() - 12..])), "{}", dup.title);

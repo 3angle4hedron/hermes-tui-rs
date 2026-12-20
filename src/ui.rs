@@ -70,7 +70,7 @@ fn draw_header(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
     let muted = Style::default().fg(theme.muted).bg(theme.header_bg);
     let badge = Style::default().fg(theme.bg).bg(theme.accent).add_modifier(Modifier::BOLD);
     let mut header_spans = vec![
-        Span::styled(" hermes-tui ", badge),
+        Span::styled(" lobotomy-tui ", badge),
         Span::styled(" profile ", muted),
         Span::styled(
             app.profile.clone(),
@@ -135,7 +135,7 @@ fn draw_chat(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     let visible: Vec<Line<'static>> = lines.into_iter().skip(app.scroll).take(app.viewport.max(1)).collect();
     let paragraph = if visible.is_empty() {
         Paragraph::new(Line::from(Span::styled(
-            " ask Hermes anything — Enter sends, @path attaches a file, /help lists commands",
+            " ask Lobotomy Labs anything — Enter sends, @path attaches a file, /help lists commands",
             Style::default().fg(theme.muted),
         )))
     } else {
@@ -167,7 +167,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
     let mut text_lines: Vec<Line<'static>> = Vec::new();
     if app.input.is_empty() {
         text_lines.push(Line::from(Span::styled(
-            "Ask Hermes…  (@path attaches a file · /help lists commands)",
+            "Ask Lobotomy Labs…  (@path attaches a file · /help lists commands)",
             Style::default().fg(theme.muted),
         )));
     } else {
@@ -285,7 +285,7 @@ pub fn chat_lines(app: &App, width: usize, theme: &Theme) -> Vec<Line<'static>> 
             }
             ChatBlock::Assistant(text) => {
                 out.push(Line::from(Span::styled(
-                    "hermes",
+                    "lobotomy",
                     Style::default().fg(theme.accent).add_modifier(Modifier::BOLD),
                 )));
                 let mut body = markdown::render_markdown(text, width.saturating_sub(2), theme);
@@ -592,7 +592,7 @@ mod tests {
             mode: AgentMode::Build,
             style: crate::style::WritingStyle::Balanced,
             cwd: PathBuf::from("/home/demo/work"),
-            hermes: PathBuf::from("hermes"),
+            lobotomy: PathBuf::from("lobotomy"),
             resume: None,
             stack_enabled: false,
         };
@@ -661,7 +661,7 @@ mod tests {
         let mut app = fixture_app(false, true);
         let lines = render(&mut app, 100, 30);
         let all = lines.join("\n");
-        assert!(all.contains("hermes-tui"), "{all}");
+        assert!(all.contains("lobotomy-tui"), "{all}");
         assert!(all.contains("profile dev"), "{all}");
         assert!(all.contains("deepseek/flash"), "{all}");
         assert!(all.contains("~/work"), "{all}");
@@ -678,7 +678,7 @@ mod tests {
         assert!(all.contains("7.7s"), "{all}");
         assert!(all.contains("local-055a6eb5…"), "{all}");
         // Input placeholder is inside the message box.
-        assert!(all.contains("Ask Hermes…"), "{all}");
+        assert!(all.contains("Ask Lobotomy Labs…"), "{all}");
     }
 
     #[test]
@@ -798,7 +798,7 @@ mod tests {
         let lines_scrolled = render(&mut app, 80, 10);
         let all = lines_scrolled.join("\n");
         assert!(!all.contains("Done — the README"), "{all}");
-        assert!(all.contains("hermes-tui"), "header stays: {all}");
+        assert!(all.contains("lobotomy-tui"), "header stays: {all}");
     }
 
     #[test]
@@ -807,10 +807,10 @@ mod tests {
         app.blocks.truncate(4);
         let actual = render(&mut app, 96, 26).join("\n") + "\n";
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/frame_midnight_96x26.txt");
-        if std::env::var_os("HERMES_TUI_BLESS").is_some() {
+        if std::env::var_os("LOBOTOMY_TUI_BLESS").is_some() {
             std::fs::write(path, &actual).unwrap();
         }
         let expected = std::fs::read_to_string(path).unwrap_or_default();
-        assert_eq!(actual, expected, "frame changed; bless with HERMES_TUI_BLESS=1 cargo test");
+        assert_eq!(actual, expected, "frame changed; bless with LOBOTOMY_TUI_BLESS=1 cargo test");
     }
 }

@@ -6,7 +6,7 @@
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
-use hermes_tui::dispatch::{MAX_REQUEST_BYTES, handle_bytes};
+use lobotomy_tui::dispatch::{MAX_REQUEST_BYTES, handle_bytes};
 
 fn main() -> io::Result<ExitCode> {
     let mut buf: Vec<u8> = Vec::new();

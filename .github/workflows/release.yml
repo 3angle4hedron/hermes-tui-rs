@@ -22,18 +22,18 @@ jobs:
       # Debug-profile tests (same as CI): the fake_engine timing test is flaky in
       # release mode because the fake turn finishes before the assertion runs.
       - run: cargo test --locked
-      - run: cargo build --release --locked --bin hermes-tui
+      - run: cargo build --release --locked --bin lobotomy-tui
       - name: Package
         run: |
           mkdir dist
-          name="hermes-tui-$GITHUB_REF_NAME-x86_64-linux"
-          cp target/release/hermes-tui "dist/$name"
+          name="lobotomy-tui-$GITHUB_REF_NAME-x86_64-linux"
+          cp target/release/lobotomy-tui "dist/$name"
           cd dist && sha256sum "$name" > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Create the release (draft)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --draft --title "hermes-tui-rs $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --title "lobotomy-tui-rs $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

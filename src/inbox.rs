@@ -1,7 +1,7 @@
 //! `/inbox` — cron delivery to the inbox.
 //!
 //! Native: reads the profile's `state.db` with `rusqlite` — the same store the
-//! Hermes scheduler files a finished run into (`cron/inbox.py` stamps a
+//! Lobotomy Labs scheduler files a finished run into (`cron/inbox.py` stamps a
 //! `cron_inbox` marker on the run session's `model_config`, `gateway/
 //! session_inbox.py` lists it). No child process, no Python gateway. `list` and
 //! `show` are read-only; `read`, `unread` and `read-all` are dry-run unless
@@ -150,7 +150,7 @@ fn marker(cfg: &Value) -> Option<&Value> {
     if v.is_object() { Some(v) } else { None }
 }
 
-/// Unread watermark rule (`session_unread` in Hermes): NULL = read; unread when
+/// Unread watermark rule (`session_unread` in Lobotomy Labs): NULL = read; unread when
 /// activity postdates `last_read_at`. A continued item (now a chat) is unread
 /// only when an explicit mark-unread wrote the 0 watermark.
 fn is_unread(last_read_at: Option<f64>, last_active: f64, continued: bool) -> bool {
@@ -383,17 +383,17 @@ mod tests {
     use std::path::PathBuf;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-inbox-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-inbox-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
-    /// Hold `ENV_LOCK` and point `HERMES_HOME` at `home/.hermes` so concurrent
-    /// tests that set `HERMES_HOME` cannot redirect the store.
-    fn env(home: &Path) -> (std::sync::MutexGuard<'static, ()>, sessions::HermesHomeGuard) {
+    /// Hold `ENV_LOCK` and point `LOBOTOMY_HOME` at `home/.lobotomy` so concurrent
+    /// tests that set `LOBOTOMY_HOME` cannot redirect the store.
+    fn env(home: &Path) -> (std::sync::MutexGuard<'static, ()>, sessions::LobotomyLabsHomeGuard) {
         let lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-        let guard = sessions::HermesHomeGuard::set(home);
+        let guard = sessions::LobotomyLabsHomeGuard::set(home);
         (lock, guard)
     }
 

@@ -1,26 +1,26 @@
 [package]
-name = "hermes-tui"
+name = "lobotomy-tui"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 description = "Terminal front-end for the Lobotomy stack: streaming chat, markdown, tool cards, @file mentions, session resume, stack health"
-repository = "https://github.com/Lobotomy-Labs/hermes-tui-rs"
+repository = "https://github.com/Lobotomy-Labs/lobotomy-tui-rs"
 readme = "README.md"
-keywords = ["hermes", "tui", "ratatui", "cli", "agent"]
+keywords = ["lobotomy", "tui", "ratatui", "cli", "agent"]
 categories = ["command-line-utilities"]
 
 [lib]
-name = "hermes_tui"
+name = "lobotomy_tui"
 path = "src/lib.rs"
 
 [[bin]]
-name = "hermes-tui"
+name = "lobotomy-tui"
 path = "src/main.rs"
 
 [[bin]]
-name = "hermes-tui-core-twin"
-path = "src/bin/hermes-tui-core-twin.rs"
+name = "lobotomy-tui-core-twin"
+path = "src/bin/lobotomy-tui-core-twin.rs"
 
 [dependencies]
 crossterm = "0.29"

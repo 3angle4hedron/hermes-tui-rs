@@ -31,7 +31,7 @@ pub const COMMAND_HELP: &str = "\
 /help              show this help
 /quit              exit (or Ctrl-C on empty input)
 /clear             clear the transcript and start a new session
-/profile [name]    list profiles in ~/.hermes/profiles, or switch profile
+/profile [name]    list profiles in ~/.lobotomy/profiles, or switch profile
 /model [id]        show or set the model override (`/model -` clears it)
 /resume <id|latest> resume a session on the next message
 /stack             toggle the stack health panel
@@ -40,7 +40,7 @@ pub const COMMAND_HELP: &str = "\
                    show or set the writing style for this session (`-` resets to balanced)
 /approve [once|session|always|deny|<answer>]  answer a pending approval or clarify card
 /reasoning [on|off]  show or hide reasoning events in the chat
-/errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
+/errors [fix <id>|status]  report Lobotomy Labs errors via errfix (list, fix one, job status)
 /sessions [list|search <q>|resume <id|latest>|rename <id> <title>|delete <id>|branch [name]|undo [N]|export <id> [fmt] [out]]
                    saved sessions: list, search, resume, rename, delete, branch, undo, export
 /usage [overview|analytics [days]|insights [days]|pause [reason]|resume]
@@ -49,8 +49,8 @@ pub const COMMAND_HELP: &str = "\
                    spend report: totals, by model/provider/profile/session, savings, burn, budget
 /starmap [all|agents|skills|memory|links] [query]
                    skills/memory/agents graph: totals, ASCII map, clusters, links
-/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]
-                   import sessions from Claude Code / Codex (dry-run preview; --apply writes)
+/import [list [agent|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <agent|codex> <path>]
+                   import sessions from an agent CLI / Codex (dry-run preview; --apply writes)
 /cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]
                    routines/cron: CRUD, pause/resume, trigger, run history (dry-run; --apply writes)
 /inbox [list [limit]|show <n|id>|read <n|id>|unread <n|id>|read-all] [--apply]  cron inbox (dry-run; --apply writes)
@@ -174,9 +174,9 @@ fn errfix_fix(id: &str) -> Result<String, String> {
 /// CLI-derived configuration for one session.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppConfig {
-    /// Hermes profile.
+    /// Lobotomy Labs profile.
     pub profile: String,
-    /// Model override passed to `hermes chat --model`.
+    /// Model override passed to `lobotomy chat --model`.
     pub model: Option<String>,
     /// Model label shown before the first result.
     pub model_label: String,
@@ -186,8 +186,8 @@ pub struct AppConfig {
     pub style: WritingStyle,
     /// Working directory for the child process and `@file` paths.
     pub cwd: PathBuf,
-    /// Path or name of the `hermes` binary.
-    pub hermes: PathBuf,
+    /// Path or name of the `lobotomy` binary.
+    pub lobotomy: PathBuf,
     /// Session id (or `latest`) passed as `--resume` on the first message.
     pub resume: Option<String>,
     /// Start with the stack panel shown.
@@ -201,7 +201,7 @@ pub struct ToolResultView {
     pub output: String,
     /// Whether the tool call failed.
     pub is_error: bool,
-    /// Duration reported by Hermes.
+    /// Duration reported by Lobotomy Labs.
     pub duration_ms: Option<u64>,
 }
 
@@ -486,9 +486,9 @@ pub fn truncate_chars(s: &str, max: usize) -> String {
     }
 }
 
-/// List profile directory names under `~/.hermes/profiles` (hidden dirs skipped).
+/// List profile directory names under `~/.lobotomy/profiles` (hidden dirs skipped).
 pub fn list_profiles(home: &std::path::Path) -> Vec<String> {
-    let dir = home.join(".hermes").join("profiles");
+    let dir = home.join(".lobotomy").join("profiles");
     let Ok(rd) = std::fs::read_dir(&dir) else {
         return Vec::new();
     };
@@ -554,13 +554,13 @@ pub struct App {
     /// Current history index while browsing.
     pub hist_idx: Option<usize>,
     draft: String,
-    /// Active Hermes profile.
+    /// Active Lobotomy Labs profile.
     pub profile: String,
     /// Session id captured from the last `result`, reused as `--resume`.
     pub session_id: Option<String>,
     /// Explicit `/resume` target for the next message.
     pub resume_target: Option<String>,
-    /// Model override passed to `hermes chat --model`.
+    /// Model override passed to `lobotomy chat --model`.
     pub model_override: Option<String>,
     /// Model label shown in the header and status bar.
     pub model_label: String,
@@ -617,7 +617,7 @@ impl App {
     /// Create the app. Starts a stack measurement when the panel is enabled.
     pub fn new(config: AppConfig, theme: Theme, home: PathBuf) -> Self {
         let engine =
-            Engine::new(config.hermes.clone(), config.profile.clone(), config.model.clone(), config.cwd.clone());
+            Engine::new(config.lobotomy.clone(), config.profile.clone(), config.model.clone(), config.cwd.clone());
         let mut stack = StackState::new(config.stack_enabled, home.clone());
         if config.stack_enabled {
             stack.refresh();
@@ -673,7 +673,7 @@ impl App {
             tab: None,
         };
         app.blocks.push(Block::Info(format!(
-            "hermes-tui {} · profile {} · /help for commands · @path attaches a file",
+            "lobotomy-tui {} · profile {} · /help for commands · @path attaches a file",
             crate::VERSION,
             app.profile
         )));
@@ -762,7 +762,7 @@ impl App {
                 self.turns += 1;
             }
             Err(e) => {
-                self.blocks.push(Block::Error(format!("could not start hermes: {e}")));
+                self.blocks.push(Block::Error(format!("could not start lobotomy: {e}")));
                 self.running = false;
             }
         }
@@ -789,7 +789,7 @@ impl App {
             CommandAction::ProfileList => {
                 let list = list_profiles(&self.home);
                 let text = if list.is_empty() {
-                    "no profiles found under ~/.hermes/profiles".to_string()
+                    "no profiles found under ~/.lobotomy/profiles".to_string()
                 } else {
                     format!("profiles ({}): {}\ncurrent: {}", list.len(), list.join(", "), self.profile)
                 };
@@ -1106,7 +1106,7 @@ impl App {
         }
     }
 
-    /// `/starmap`: skills/memory/agents graph from the local Hermes tree.
+    /// `/starmap`: skills/memory/agents graph from the local Lobotomy Labs tree.
     fn starmap_command(&mut self, arg: &str) {
         let action = match starmap::parse(arg) {
             Ok(a) => a,
@@ -1121,7 +1121,7 @@ impl App {
         }
     }
 
-    /// `/import`: session import from Claude Code / Codex (dry-run preview; `--apply` writes).
+    /// `/import`: session import from an agent CLI / Codex (dry-run preview; `--apply` writes).
     fn import_command(&mut self, arg: &str) {
         let action = match import::parse(arg) {
             Ok(a) => a,
@@ -1206,11 +1206,11 @@ impl App {
             return;
         }
         let label = argv.get(2..).map(|a| a.join(" ")).unwrap_or_default();
-        self.blocks.push(Block::Info(format!("running hermes sessions {label} …")));
+        self.blocks.push(Block::Info(format!("running lobotomy sessions {label} …")));
         let (tx, rx) = mpsc::channel();
-        let (hermes, cwd) = (self.config.hermes.clone(), self.config.cwd.clone());
+        let (lobotomy, cwd) = (self.config.lobotomy.clone(), self.config.cwd.clone());
         std::thread::spawn(move || {
-            let block = match sessions::run_cli(&hermes, &argv, &cwd, sessions::TIMEOUT) {
+            let block = match sessions::run_cli(&lobotomy, &argv, &cwd, sessions::TIMEOUT) {
                 Ok(text) => Block::Info(text),
                 Err(e) => Block::Error(e),
             };
@@ -1541,7 +1541,7 @@ impl App {
         } else if !self.turn_got_result {
             self.running = false;
             let code_text = code.map(|c| c.to_string()).unwrap_or_else(|| "signal".to_string());
-            let mut msg = format!("hermes exited ({code_text}) without a result{}", crate::engine::exit_hint(code));
+            let mut msg = format!("lobotomy exited ({code_text}) without a result{}", crate::engine::exit_hint(code));
             if !self.turn_stderr.is_empty() {
                 let tail: Vec<&str> = self.turn_stderr.iter().rev().take(3).rev().map(|s| s.trim()).collect();
                 msg.push('\n');
@@ -1666,7 +1666,7 @@ impl App {
                 if let Some(e) = &err {
                     self.blocks.push(Block::Error(e.clone()));
                 } else if exit_code.unwrap_or(0) != 0 {
-                    self.blocks.push(Block::Error(format!("hermes result exit code {}", exit_code.unwrap_or(0))));
+                    self.blocks.push(Block::Error(format!("lobotomy result exit code {}", exit_code.unwrap_or(0))));
                 }
                 self.running = false;
             }
@@ -1682,11 +1682,11 @@ mod tests {
     use std::fs;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-app-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-app-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(dir.join(".hermes").join("profiles").join("alpha")).unwrap();
-        fs::create_dir_all(dir.join(".hermes").join("profiles").join("beta")).unwrap();
-        fs::create_dir_all(dir.join(".hermes").join("profiles").join(".deleted")).unwrap();
+        fs::create_dir_all(dir.join(".lobotomy").join("profiles").join("alpha")).unwrap();
+        fs::create_dir_all(dir.join(".lobotomy").join("profiles").join("beta")).unwrap();
+        fs::create_dir_all(dir.join(".lobotomy").join("profiles").join(".deleted")).unwrap();
         dir
     }
 
@@ -1698,7 +1698,7 @@ mod tests {
             mode: AgentMode::Build,
             style: WritingStyle::Balanced,
             cwd: home.to_path_buf(),
-            hermes: PathBuf::from("/nonexistent/hermes-does-not-exist"),
+            lobotomy: PathBuf::from("/nonexistent/lobotomy-does-not-exist"),
             resume: None,
             stack_enabled: false,
         };
@@ -1807,7 +1807,7 @@ mod tests {
             mode: AgentMode::Build,
             style: WritingStyle::Balanced,
             cwd: home.to_path_buf(),
-            hermes: PathBuf::from("hermes"),
+            lobotomy: PathBuf::from("lobotomy"),
             resume: None,
             stack_enabled: false,
         };
@@ -2119,7 +2119,7 @@ mod tests {
         app.submit();
         assert!(!app.running);
         match app.blocks.last() {
-            Some(Block::Error(e)) => assert!(e.starts_with("could not start hermes:"), "{e}"),
+            Some(Block::Error(e)) => assert!(e.starts_with("could not start lobotomy:"), "{e}"),
             other => panic!("unexpected {other:?}"),
         }
         let _ = fs::remove_dir_all(&home);
@@ -2264,7 +2264,7 @@ mod tests {
         assert!(COMMAND_HELP.contains("/sessions"));
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("sessionscmd");
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let db = sessions::state_db_path(&home, "default");
         fs::create_dir_all(db.parent().unwrap()).unwrap();
         let conn = rusqlite::Connection::open(&db).unwrap();
@@ -2325,7 +2325,7 @@ mod tests {
         assert!(!app.blocks.iter().any(|b| matches!(b, Block::User(t) if t == "typed turn")));
 
         // CLI-backed verb runs through the background job and reports the child output.
-        app.config.hermes = PathBuf::from("/bin/echo");
+        app.config.lobotomy = PathBuf::from("/bin/echo");
         app.input.set_text("/sessions list 3".to_string());
         app.submit();
         for _ in 0..200 {
@@ -2352,7 +2352,7 @@ mod tests {
         assert!(COMMAND_HELP.contains("/usage"));
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("usagecmd");
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let db = sessions::state_db_path(&home, "default");
         fs::create_dir_all(db.parent().unwrap()).unwrap();
         let conn = rusqlite::Connection::open(&db).unwrap();
@@ -2405,7 +2405,7 @@ mod tests {
         app.input.set_text("/usage pause maintenance".to_string());
         app.submit();
         assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("pause engaged")), "{:?}", app.blocks);
-        assert!(home.join(".hermes").join("ESTOP").is_file());
+        assert!(home.join(".lobotomy").join("ESTOP").is_file());
         app.input.set_text("/usage".to_string());
         app.submit();
         assert!(
@@ -2416,7 +2416,7 @@ mod tests {
         app.input.set_text("/usage resume".to_string());
         app.submit();
         assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("pause lifted")), "{:?}", app.blocks);
-        assert!(!home.join(".hermes").join("ESTOP").exists());
+        assert!(!home.join(".lobotomy").join("ESTOP").exists());
 
         app.input.set_text("/usage bogus".to_string());
         app.submit();
@@ -2541,30 +2541,31 @@ mod tests {
     fn starmap_command_is_wired() {
         assert!(COMMAND_HELP.contains("/starmap"));
         let home = scratch("starmapcmd");
-        let _ = fs::remove_dir_all(home.join(".hermes").join("profiles").join("beta"));
-        let hermes = home.join(".hermes");
-        fs::create_dir_all(hermes.join("memories")).unwrap();
-        fs::create_dir_all(hermes.join("profiles").join("alpha").join("memories")).unwrap();
-        fs::create_dir_all(hermes.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
+        let _ = fs::remove_dir_all(home.join(".lobotomy").join("profiles").join("beta"));
+        let lobotomy = home.join(".lobotomy");
+        fs::create_dir_all(lobotomy.join("memories")).unwrap();
+        fs::create_dir_all(lobotomy.join("profiles").join("alpha").join("memories")).unwrap();
+        fs::create_dir_all(lobotomy.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
         fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("rust-skill")).unwrap();
         fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("other")).unwrap();
-        fs::write(hermes.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
-        fs::write(hermes.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
+        fs::write(lobotomy.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
+        fs::write(lobotomy.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
         fs::write(
-            hermes.join("memories").join("MEMORY.md"),
+            lobotomy.join("memories").join("MEMORY.md"),
             "rust toolchain lives under ~/.local\n§\nsecond memory note\n",
         )
         .unwrap();
-        fs::write(hermes.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n")
+        fs::write(lobotomy.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n")
             .unwrap();
-        fs::write(hermes.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n").unwrap();
+        fs::write(lobotomy.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n")
+            .unwrap();
         fs::write(
-            hermes.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
+            lobotomy.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
             "alpha remembers rust builds\n",
         )
         .unwrap();
         fs::write(
-            hermes.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
+            lobotomy.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
             "---\nname: alpha-skill\ndescription: Alpha local skill\n---\n# Alpha\n",
         )
         .unwrap();
@@ -2641,14 +2642,14 @@ mod tests {
         assert!(COMMAND_HELP.contains("/import"));
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("importcmd");
-        let saved_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+        let saved_agent = std::env::var_os("CLAUDE_CONFIG_DIR");
         let saved_codex = std::env::var_os("CODEX_HOME");
         // SAFETY: the test holds `ENV_LOCK`, so no other test thread races here.
         unsafe {
             std::env::remove_var("CLAUDE_CONFIG_DIR");
             std::env::remove_var("CODEX_HOME");
         }
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let db = sessions::state_db_path(&home, "default");
         fs::create_dir_all(db.parent().unwrap()).unwrap();
         let conn = rusqlite::Connection::open(&db).unwrap();
@@ -2689,7 +2690,7 @@ mod tests {
         match app.blocks.last() {
             Some(Block::Info(t)) => {
                 assert!(t.contains("Pricing review"), "{t}");
-                assert!(t.contains("Claude Code"), "{t}");
+                assert!(t.contains("Agent CLI"), "{t}");
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -2707,7 +2708,7 @@ mod tests {
         match app.blocks.last() {
             Some(Block::Info(t)) => {
                 assert!(t.contains("imported 2 message(s)"), "{t}");
-                assert!(t.contains("Imported from Claude Code: How should we price it?"), "{t}");
+                assert!(t.contains("Imported from Agent CLI: How should we price it?"), "{t}");
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -2735,7 +2736,7 @@ mod tests {
 
         // SAFETY: the test still holds `ENV_LOCK`.
         unsafe {
-            match saved_claude {
+            match saved_agent {
                 Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
                 None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
             }
@@ -2752,7 +2753,7 @@ mod tests {
         assert!(COMMAND_HELP.contains("/cron"));
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("croncmd");
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let mut app = app_with(&home);
         app.blocks.clear();
 
@@ -2825,7 +2826,7 @@ mod tests {
         assert!(COMMAND_HELP.contains("/inbox"));
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("inboxcmd");
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let db = sessions::state_db_path(&home, "default");
         fs::create_dir_all(db.parent().unwrap()).unwrap();
         let conn = rusqlite::Connection::open(&db).unwrap();

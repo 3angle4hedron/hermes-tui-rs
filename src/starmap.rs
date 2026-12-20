@@ -1,7 +1,7 @@
 //! `/starmap` — skills/memory/agents graph, built natively from the local
-//! Hermes tree: profiles (`~/.hermes/profiles/*`), the shared skill library
+//! Lobotomy Labs tree: profiles (`~/.lobotomy/profiles/*`), the shared skill library
 //! (`~/.agents/skills`), profile-local skills, and memory notes
-//! (`~/.hermes/memories/*.md`, profile `memories/MEMORY.md`).
+//! (`~/.lobotomy/memories/*.md`, profile `memories/MEMORY.md`).
 //!
 //! No gateway, no plugin: the graph is scanned from disk, edges are the
 //! declared `related_skills` links in skill frontmatter, agent ownership of
@@ -165,7 +165,7 @@ impl Graph {
     }
 }
 
-/// Read the `model.default` / `model.provider` pair from a Hermes `config.yaml`.
+/// Read the `model.default` / `model.provider` pair from a Lobotomy Labs `config.yaml`.
 fn read_model(cfg: &Path) -> String {
     let Ok(text) = fs::read_to_string(cfg) else {
         return String::new();
@@ -328,12 +328,12 @@ fn memory_entries(text: &str) -> Vec<String> {
 /// Scan the local tree under `home` into a graph.
 pub fn build(home: &Path) -> Graph {
     let mut graph = Graph::default();
-    let hermes = home.join(".hermes");
+    let lobotomy = home.join(".lobotomy");
     let shared_skills = home.join(".agents").join("skills");
-    let profiles_dir = hermes.join("profiles");
+    let profiles_dir = lobotomy.join("profiles");
 
-    // Agents: the default profile lives at ~/.hermes, others under profiles/.
-    let mut agents: Vec<(String, PathBuf)> = vec![("default".to_string(), hermes.clone())];
+    // Agents: the default profile lives at ~/.lobotomy, others under profiles/.
+    let mut agents: Vec<(String, PathBuf)> = vec![("default".to_string(), lobotomy.clone())];
     if let Ok(rd) = fs::read_dir(&profiles_dir) {
         let mut names: Vec<String> = rd
             .flatten()
@@ -478,7 +478,7 @@ pub fn build(home: &Path) -> Graph {
     }
 
     // Memory notes: default and per-profile MEMORY.md / USER.md.
-    let mut mem_roots: Vec<(String, PathBuf)> = vec![("default".to_string(), hermes.join("memories"))];
+    let mut mem_roots: Vec<(String, PathBuf)> = vec![("default".to_string(), lobotomy.join("memories"))];
     for (name, dir) in &agents {
         if name != "default" {
             mem_roots.push((name.clone(), dir.join("memories")));
@@ -513,7 +513,7 @@ pub fn build(home: &Path) -> Graph {
     const STOP: &[&str] = &[
         "about", "after", "always", "before", "build", "every", "first", "never", "other", "place", "should", "still",
         "their", "there", "these", "thing", "those", "under", "using", "where", "which", "while", "would", "write",
-        "works", "files", "agent", "hermes",
+        "works", "files", "agent", "lobotomy",
     ];
     for (mi, text) in &memory_texts {
         let words: Vec<&str> =
@@ -668,7 +668,7 @@ pub fn render(home: &Path, view: View, query: Option<&str>) -> Result<String, St
         out.push(format!("{} skill files not scanned (cap {MAX_SKILL_FILES})", graph.skills_omitted));
     }
     if agents + skills + memory == 0 {
-        out.push("nothing found under ~/.hermes or ~/.agents/skills".to_string());
+        out.push("nothing found under ~/.lobotomy or ~/.agents/skills".to_string());
         return Ok(out.join("\n"));
     }
     let visible: Vec<usize> =

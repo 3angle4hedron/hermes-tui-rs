@@ -7,6 +7,6 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 bash "$here/build.sh"
 cd "$here/.."
-export HERMES_TUI_RATTLE_BIN="$here/build/hermes-tui-rattle"
-export HERMES_TUI_REQUIRE_RATTLE=1
+export LOBOTOMY_TUI_RATTLE_BIN="$here/build/lobotomy-tui-rattle"
+export LOBOTOMY_TUI_REQUIRE_RATTLE=1
 cargo test --locked --test conformance --test differential </dev/null

@@ -1,4 +1,4 @@
-//! `hermes-tui` binary entry: CLI, terminal setup, event loop, teardown.
+//! `lobotomy-tui` binary entry: CLI, terminal setup, event loop, teardown.
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -12,17 +12,17 @@ use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_ra
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
-use hermes_tui::app::{App, AppConfig};
-use hermes_tui::cli::{self, Parsed};
-use hermes_tui::engine::{profile_default_model, resolve_binary};
-use hermes_tui::theme::{by_name, unknown_theme_message};
-use hermes_tui::{VERSION, ui};
+use lobotomy_tui::app::{App, AppConfig};
+use lobotomy_tui::cli::{self, Parsed};
+use lobotomy_tui::engine::{profile_default_model, resolve_binary};
+use lobotomy_tui::theme::{by_name, unknown_theme_message};
+use lobotomy_tui::{VERSION, ui};
 
 fn main() -> ExitCode {
     let parsed = match cli::parse_args(std::env::args().skip(1)) {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("hermes-tui: {e}");
+            eprintln!("lobotomy-tui: {e}");
             return ExitCode::from(2);
         }
     };
@@ -32,7 +32,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Parsed::Version => {
-            println!("hermes-tui {VERSION}");
+            println!("lobotomy-tui {VERSION}");
             return ExitCode::SUCCESS;
         }
         Parsed::Run(a) => a,
@@ -41,23 +41,23 @@ fn main() -> ExitCode {
     let theme = match by_name(&args.theme) {
         Some(t) => t,
         None => {
-            eprintln!("hermes-tui: {}", unknown_theme_message(&args.theme));
+            eprintln!("lobotomy-tui: {}", unknown_theme_message(&args.theme));
             return ExitCode::from(2);
         }
     };
 
     if !args.cwd.is_dir() {
-        eprintln!("hermes-tui: --cwd is not a directory: {}", args.cwd.display());
+        eprintln!("lobotomy-tui: --cwd is not a directory: {}", args.cwd.display());
         return ExitCode::from(2);
     }
 
-    // Resolve the hermes binary with a clear message when it is missing.
-    let hermes_bin = match resolve_binary(&args.hermes) {
+    // Resolve the lobotomy binary with a clear message when it is missing.
+    let lobotomy_bin = match resolve_binary(&args.lobotomy) {
         Some(p) => p,
         None => {
             eprintln!(
-                "hermes-tui: hermes binary not found: {}\n  Install Hermes, put `hermes` on PATH, or pass --hermes <path>.\n  (The stack panel alone does not need hermes; a fake engine can be used with --hermes.)",
-                args.hermes.display()
+                "lobotomy-tui: lobotomy binary not found: {}\n  Install Lobotomy Labs, put `lobotomy` on PATH, or pass --lobotomy <path>.\n  (The stack panel alone does not need lobotomy; a fake engine can be used with --lobotomy.)",
+                args.lobotomy.display()
             );
             return ExitCode::from(1);
         }
@@ -77,7 +77,7 @@ fn main() -> ExitCode {
         mode: args.mode,
         style: args.style,
         cwd: args.cwd,
-        hermes: hermes_bin,
+        lobotomy: lobotomy_bin,
         resume: args.resume,
         stack_enabled: !args.no_stack,
     };
@@ -92,7 +92,7 @@ fn main() -> ExitCode {
 
     if let Err(e) = run(&mut app) {
         restore_terminal();
-        eprintln!("hermes-tui: {e}");
+        eprintln!("lobotomy-tui: {e}");
         return ExitCode::from(1);
     }
     restore_terminal();

@@ -14,8 +14,8 @@
 - No secrets, tokens, real session ids from private chats, or machine-specific private paths in
   git, tests, fixtures, screenshots, logs or docs. Fixtures use obvious fake ids like
   `local-fake-0001`.
-- Tests never touch the real `~/.hermes` or the network. Integration tests create temp dirs, a
-  fake `hermes` script, or a `TcpListener` on `127.0.0.1:0`.
+- Tests never touch the real `~/.lobotomy` or the network. Integration tests create temp dirs, a
+  fake `lobotomy` script, or a `TcpListener` on `127.0.0.1:0`.
 
 ## Build and test
 
@@ -33,7 +33,7 @@ The golden frame test compares `TestBackend` output with
 inspect the diff:
 
 ```sh
-HERMES_TUI_BLESS=1 cargo test --locked snapshot_midnight
+LOBOTOMY_TUI_BLESS=1 cargo test --locked snapshot_midnight
 git diff tests/fixtures/
 ```
 
@@ -52,12 +52,12 @@ The frame is clearly a fixture session (caption says so). Do not edit screenshot
 
 ## Changing the engine protocol
 
-Hermes stream-json shapes are verified against the installed Hermes CLI:
+Lobotomy Labs stream-json shapes are verified against the installed Lobotomy Labs CLI:
 
-- `hermes chat --help` for flags (`--format stream-json`, `--query-file -`, `--resume`, `--model`).
-- `hermes_cli/stream_json.py` in the Hermes install for event fields (`system/init`, `text`,
+- `lobotomy chat --help` for flags (`--format stream-json`, `--query-file -`, `--resume`, `--model`).
+- `lobotomy_cli/stream_json.py` in the Lobotomy Labs install for event fields (`system/init`, `text`,
   `tool_use`, `tool_result`, `result`).
-- `hermes -p <profile> chat -q "…" --format stream-json` for a live sample.
+- `lobotomy -p <profile> chat -q "…" --format stream-json` for a live sample.
 
 Add a parser test in `src/event.rs` for every new field, keep unknown fields ignored, and update
 `examples/fixtures/session.jsonl` if the README frame should show it.
@@ -89,15 +89,15 @@ the repo. The path is always **fork → branch → pull request**.
 
 ```sh
 # 1. fork on GitHub, clone your fork
-git clone git@github.com:<you>/hermes-tui-rs.git && cd hermes-tui-rs
-git remote add upstream https://github.com/Lobotomy-Labs/hermes-tui-rs.git
+git clone git@github.com:<you>/lobotomy-tui-rs.git && cd lobotomy-tui-rs
+git remote add upstream https://github.com/Lobotomy-Labs/lobotomy-tui-rs.git
 # 2. short-lived branch off main
 git switch -c feat/my-change
 # 3. commit with a DCO sign-off and a Conventional Commit subject
 git commit -s -m "feat(scope): imperative summary"
 # 4. push to your fork and open the PR
 git push -u origin feat/my-change
-gh pr create --repo Lobotomy-Labs/hermes-tui-rs --base main --fill
+gh pr create --repo Lobotomy-Labs/lobotomy-tui-rs --base main --fill
 ```
 
 - **Branches:** `feat/<slug>`, `fix/<slug>`, `docs/<slug>`, `chore/<slug>`, `refactor/<slug>`,

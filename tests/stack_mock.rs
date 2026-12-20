@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::time::Duration;
 
-use hermes_tui::stack::{
+use lobotomy_tui::stack::{
     Health, HttpReply, http_get, parse_free_council_seats, parse_littlebit_packs, parse_littlebit_status,
     summarize_health,
 };

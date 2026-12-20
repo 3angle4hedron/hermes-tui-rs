@@ -1,6 +1,6 @@
 # Architecture
 
-One crate: the shipped `hermes-tui` binary (library `hermes_tui`) plus the `fake-hermes`
+One crate: the shipped `lobotomy-tui` binary (library `lobotomy_tui`) plus the `fake-lobotomy`
 demo/test engine. No async runtime, no tokio, no webview, no shell. The UI thread owns state and rendering; two short-lived threads per turn read
 the child's stdout/stderr, and one worker thread per refresh measures the stack.
 
@@ -8,8 +8,8 @@ the child's stdout/stderr, and one worker thread per refresh measures the stack.
 src/
   main.rs      CLI dispatch, terminal setup/teardown, event loop (40 ms poll)
   lib.rs       module exports and VERSION
-  cli.rs       hand-rolled argv parser (--profile, --resume, --model, --mode, --style, --cwd, --hermes, --theme, --no-stack)
-  engine.rs    spawns `hermes`, builds argv, reader threads, process-group kill
+  cli.rs       hand-rolled argv parser (--profile, --resume, --model, --mode, --style, --cwd, --lobotomy, --theme, --no-stack)
+  engine.rs    spawns `lobotomy`, builds argv, reader threads, process-group kill
   event.rs     stream-json parser (`Event`, `Tokens`) and stderr session_id fallback
   app.rs       App state, Block transcript, Input editor, history, commands, @path Tab cycle
   mentions.rs  @path completion and bounded prompt expansion
@@ -20,7 +20,7 @@ src/
   theme.rs     three built-in palettes
   ui.rs        full-frame renderer: header, chat viewport, tool/error cards, stack panel, input, status
 src/bin/
-  fake-hermes.rs   Rust fake engine that speaks the real stream-json protocol (demo + test scenarios)
+  fake-lobotomy.rs   Rust fake engine that speaks the real stream-json protocol (demo + test scenarios)
 examples/
   demo.sh          pty script that drives the TUI against the fake engine
   frame.rs         renders docs/img/hero.png's HTML from examples/fixtures/session.jsonl
@@ -58,12 +58,12 @@ Dependencies: `ratatui 0.30` (MIT), `crossterm 0.29` (MIT), `serde_json 1` (MIT/
 `Engine::start_turn(prompt, resume)` spawns the child with:
 
 ```text
-hermes -p <profile> chat --format stream-json --query-file - [--model <id>] [--resume <id|latest>]
+lobotomy -p <profile> chat --format stream-json --query-file - [--model <id>] [--resume <id|latest>]
 ```
 
 - argv array only (`Command::new(...).args(...)`); nothing is interpolated into a shell.
 - `current_dir(cwd)` sets both the child's working directory and the scope for `--resume latest`.
-- The prompt is written to stdin and the handle dropped, so one-shot Hermes runs cannot wait on an
+- The prompt is written to stdin and the handle dropped, so one-shot Lobotomy Labs runs cannot wait on an
   open pipe. A child that exits before reading stdin is reported through the reader thread.
 - On Unix the child starts in its own process group (`CommandExt::process_group(0)`). `Turn::stop()`
   sends `SIGKILL` to `-pgid` and to the child; `Drop` does the same if the child is still alive.
@@ -96,7 +96,7 @@ shown as-is (a resumed run's input already covers the whole session).
 - Tab completion: `TabCycle { typed, candidates, index, token_start }` cycles through
   `mentions::complete_paths(cwd, typed)`; any edit clears the cycle.
 - Commands are parsed in `submit` when the trimmed text starts with `/`. `/profile` validates
-  against `~/.hermes/profiles` (plus `default`), `/clear` resets transcript, tokens and session.
+  against `~/.lobotomy/profiles` (plus `default`), `/clear` resets transcript, tokens and session.
 - `@path` expansion happens only in the prompt sent to the engine; `Block::User` keeps the text
   as typed.
 
@@ -168,8 +168,8 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
 - 81 unit tests in `src/**` cover event parsing, the input editor, history, Tab completion, command
   handling, event application, markdown spans/wrapping/highlighting, mention bounds, stack parsing
   and timeouts, CLI parsing, and `TestBackend` frames (including a golden snapshot
-  `tests/fixtures/frame_midnight_96x26.txt`, blessed with `HERMES_TUI_BLESS=1`).
-- `tests/fake_engine.rs` writes a real `#!/bin/sh` fake `hermes`, runs the real `Engine`/`App`
+  `tests/fixtures/frame_midnight_96x26.txt`, blessed with `LOBOTOMY_TUI_BLESS=1`).
+- `tests/fake_engine.rs` writes a real `#!/bin/sh` fake `lobotomy`, runs the real `Engine`/`App`
   and asserts the argv log (`-p testprof chat --format stream-json --query-file -`, then
   `--resume local-fake-0001`, then `--model acme/test-model`), streamed blocks, tool pairing,
   token totals, `@file` prompt expansion, error-exit card and prompt Ctrl-C kill.
@@ -181,22 +181,22 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
 - Clean-room for the Lobotomy stack; inspired by
   [noname-tools/noname](https://github.com/noname-tools/noname) (AGPL-3.0-only) in feature spirit
   only, with no code or string reuse.
-- The TUI owns no model credentials and no telemetry. Hermes owns sessions, config, keys and
-  tools; `/sessions` shells to `hermes sessions` for list/rename/delete/export and reads/writes
+- The TUI owns no model credentials and no telemetry. Lobotomy Labs owns sessions, config, keys and
+  tools; `/sessions` shells to `lobotomy sessions` for list/rename/delete/export and reads/writes
   the profile's `state.db` directly (with `rusqlite`) for search, branch and undo, which have
   no CLI verb. `/usage` is the command center: it reads/writes the ESTOP sentinel
-  (`$HERMES_HOME/ESTOP`) for pause/resume and aggregates `state.db` read-only for usage
+  (`$LOBOTOMY_HOME/ESTOP`) for pause/resume and aggregates `state.db` read-only for usage
   analytics and insights. `/spend` runs the Rust `spend` CLI (token-spend-rs) with fixed
   argv (`spend report --since <window> --json`, `spend scan --json --offline`) and formats
   the JSON report natively in `src/spend.rs` (totals, by model/provider/profile/session,
   savings, burn, budget); `SPEND_BIN` overrides the binary, `~/.local/bin/spend` is the
   fallback, exit 3 (budget breach) still prints the report. `/starmap` builds the
   skills/memory/agents graph natively from disk in `src/starmap.rs` — profiles under
-  `~/.hermes/profiles/*`, shared skills under `~/.agents/skills`, profile-local skills, and
+  `~/.lobotomy/profiles/*`, shared skills under `~/.agents/skills`, profile-local skills, and
   memory notes (`memories/MEMORY.md`, `USER.md`) — with `related_skills`, ownership and
   lexical skill↔memory edges; no gateway or plugin. Views: `all` (ASCII ring map +
   clusters), `agents`, `skills`, `memory`, `links`, each with an optional filter query.
-  `/import` reads Claude Code (`~/.claude/projects/*/*.jsonl`, `CLAUDE_CONFIG_DIR`) and
+  `/import` reads an agent CLI (`~/.claude/projects/*/*.jsonl`, `CLAUDE_CONFIG_DIR`) and
   Codex CLI (`~/.codex/sessions/**/rollout-*.jsonl`, `CODEX_HOME`) logs natively in
   `src/import.rs`; listing and preview are dry-run and `--apply` is the only write path,
   inserting the session and turns into the profile's `state.db` with

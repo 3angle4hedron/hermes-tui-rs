@@ -15,7 +15,7 @@
 //! `/sessions [verb] [args]`, `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
 //! `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
 //! `/starmap [all|agents|skills|memory|links] [query]`,
-//! `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
+//! `/import [list [agent|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <agent|codex> <path>]`,
 //! `/cron [verb] [args]`,
 //! `/inbox [verb] [args]`,
 //! a plain message, or an unknown command. Executing the action stays in `app.rs`.
@@ -78,7 +78,7 @@ pub enum CommandAction {
     Spend(String),
     /// `/starmap [view] [query]`: skills/memory/agents graph.
     Starmap(String),
-    /// `/import [verb] [args]`: session import from Claude Code / Codex.
+    /// `/import [verb] [args]`: session import from an agent CLI / Codex.
     Import(String),
     /// `/cron [verb] [args]`: routines — CRUD, pause/resume, trigger, history.
     Cron(String),
@@ -490,11 +490,11 @@ pub fn handle_bytes(buf: &[u8]) -> String {
 
 // ---------------------------------------------------------------- Rattle backend
 
-/// Where the built Rattle core lives: `HERMES_TUI_RATTLE_BIN`, then a
-/// `hermes-tui-rattle` sibling of the running binary, then the repo build
-/// path (`rattle/build/hermes-tui-rattle`).
+/// Where the built Rattle core lives: `LOBOTOMY_TUI_RATTLE_BIN`, then a
+/// `lobotomy-tui-rattle` sibling of the running binary, then the repo build
+/// path (`rattle/build/lobotomy-tui-rattle`).
 pub fn rattle_bin() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("HERMES_TUI_RATTLE_BIN") {
+    if let Ok(p) = std::env::var("LOBOTOMY_TUI_RATTLE_BIN") {
         let p = PathBuf::from(p);
         if p.is_file() {
             return Some(p);
@@ -503,12 +503,12 @@ pub fn rattle_bin() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
     {
-        let p = dir.join("hermes-tui-rattle");
+        let p = dir.join("lobotomy-tui-rattle");
         if p.is_file() {
             return Some(p);
         }
     }
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rattle/build/hermes-tui-rattle");
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rattle/build/lobotomy-tui-rattle");
     if p.is_file() {
         return Some(p);
     }
@@ -548,10 +548,10 @@ pub fn rattle_supported() -> bool {
     cfg!(all(target_os = "linux", target_arch = "x86_64"))
 }
 
-/// `HERMES_TUI_CORE=twin|rattle` overrides; by default the Rattle binary is
+/// `LOBOTOMY_TUI_CORE=twin|rattle` overrides; by default the Rattle binary is
 /// used on x86-64 Linux when present, else the twin.
 pub fn default_backend() -> Backend {
-    match std::env::var("HERMES_TUI_CORE").ok().as_deref() {
+    match std::env::var("LOBOTOMY_TUI_CORE").ok().as_deref() {
         Some("twin") => Backend::Twin,
         Some("rattle") => {
             if rattle_supported() && rattle_bin().is_some() {
@@ -649,8 +649,8 @@ mod tests {
         );
         assert_eq!(twin_decide(false, false, "/starmap"), SubmitAction::Command(CommandAction::Starmap(String::new())));
         assert_eq!(
-            twin_decide(false, false, "/import list claude 5"),
-            SubmitAction::Command(CommandAction::Import("list claude 5".to_string()))
+            twin_decide(false, false, "/import list agent 5"),
+            SubmitAction::Command(CommandAction::Import("list agent 5".to_string()))
         );
         assert_eq!(
             twin_decide(false, false, "/import --apply 2"),
@@ -700,7 +700,7 @@ mod tests {
             SubmitAction::Command(CommandAction::Spend(String::new())),
             SubmitAction::Command(CommandAction::Starmap("links parity".to_string())),
             SubmitAction::Command(CommandAction::Starmap(String::new())),
-            SubmitAction::Command(CommandAction::Import("list claude 5".to_string())),
+            SubmitAction::Command(CommandAction::Import("list agent 5".to_string())),
             SubmitAction::Command(CommandAction::Import(String::new())),
             SubmitAction::Command(CommandAction::Cron("list --all".to_string())),
             SubmitAction::Command(CommandAction::Cron(String::new())),

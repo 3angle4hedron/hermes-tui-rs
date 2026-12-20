@@ -477,7 +477,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-spend-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-spend-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -507,7 +507,7 @@ mod tests {
         "daily_status": "warn", "monthly_status": "warn",
         "alerts": ["WARN daily: today $8.73 is 87% of cap $10.00"]},
       "subscriptions": {"monthly_usd": 79.99, "window_usd": 18.4086, "total_cost_of_ownership_usd": 86.3608,
-        "active": [{"name": "Claude Pro"}]}
+        "active": [{"name": "Lobotomy Pro"}]}
     }"#;
 
     #[test]
@@ -571,7 +571,7 @@ mod tests {
         std::fs::write(
             &bin,
             format!(
-                "#!/bin/sh\ncase \"$1\" in\n  report) printf '%s' '{}' ;;\n  scan) printf '%s' '{{\"records_total\":3,\"records_written\":1,\"sources\":[{{\"name\":\"hermes-state\",\"status\":\"ok\",\"records\":3,\"note\":\"1 db\"}}]}}' ;;\n  *) echo bad >&2; exit 2 ;;\nesac\n",
+                "#!/bin/sh\ncase \"$1\" in\n  report) printf '%s' '{}' ;;\n  scan) printf '%s' '{{\"records_total\":3,\"records_written\":1,\"sources\":[{{\"name\":\"lobotomy-state\",\"status\":\"ok\",\"records\":3,\"note\":\"1 db\"}}]}}' ;;\n  *) echo bad >&2; exit 2 ;;\nesac\n",
                 FIXTURE.replace('\'', "'\\''")
             ),
         )
@@ -592,7 +592,7 @@ mod tests {
         assert!(sav.contains("74,131,311 tokens in window"), "{sav}");
         let scanned = scan(&home).unwrap();
         assert!(scanned.contains("spend scan · 3 records · 1 new · 1 source(s)"), "{scanned}");
-        assert!(scanned.contains("hermes-state"), "{scanned}");
+        assert!(scanned.contains("lobotomy-state"), "{scanned}");
         assert!(scanned.contains("spend report · since 7d"), "{scanned}");
 
         // A budget breach (exit 3) with a report on stdout still counts.

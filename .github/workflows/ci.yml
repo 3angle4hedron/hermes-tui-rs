@@ -30,9 +30,9 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - name: Release build
-        run: cargo build --release --locked --bin hermes-tui --bin fake-hermes
+        run: cargo build --release --locked --bin lobotomy-tui --bin fake-lobotomy
       - name: CLI version
-        run: test "$(target/release/hermes-tui --version)" = "hermes-tui $(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+        run: test "$(target/release/lobotomy-tui --version)" = "lobotomy-tui $(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
       - name: Demo with fake engine (no network)
         run: sh examples/demo.sh >/dev/null
       - name: Shell syntax

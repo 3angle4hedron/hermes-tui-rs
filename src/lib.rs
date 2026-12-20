@@ -1,6 +1,6 @@
-//! `hermes-tui` — a terminal front-end for the Lobotomy stack.
+//! `lobotomy-tui` — a terminal front-end for the Lobotomy stack.
 //!
-//! One message at a time is sent to `hermes chat --format stream-json`; the
+//! One message at a time is sent to `lobotomy chat --format stream-json`; the
 //! newline-delimited JSON stream is parsed into [`event::Event`] values, folded
 //! into chat [`app::Block`]s, and drawn with ratatui. A side panel reports the
 //! measured health of the local hubs and CLIs (`powerkit-hub`, `lobby-hub`,

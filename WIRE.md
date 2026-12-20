@@ -1,4 +1,4 @@
-# HT1 SUBMIT wire format: the hermes-tui submitted-input dispatch core
+# HT1 SUBMIT wire format: the lobotomy-tui submitted-input dispatch core
 
 Request on stdin, response on stdout: one process call per submitted input line
 (one call per Enter, never per keystroke). Every line ends in LF, the last line
@@ -27,7 +27,7 @@ jobs, `fix <id>` fixes, `report <id>` reports, anything else is usage. `/session
 keeps its trimmed argument verbatim (the app parses the verb and arguments). `/usage`
 does the same for the command center (`overview`, `analytics`, `insights`, `pause`,
 `resume`); `/spend`, `/starmap`, `/import`, `/cron` and `/inbox` do the same for the spend report, the
-skills/memory/agents graph, the Claude Code / Codex session importer, the routines manager and the
+skills/memory/agents graph, the agent CLI / Codex session importer, the routines manager and the
 cron-delivery inbox.
 Any other verb is an unknown command. Neither execution (block updates, engine spawn,
 profile listing, errfix calls, screen) nor the busy notice text is part of the
@@ -54,5 +54,5 @@ Errors are one line:
 Input above 1 MiB gets `ERR too_large`. A malformed request never yields `OK`.
 
 The Rattle core (`rattle/core/src/main.rt`) and the Rust twin (`src/dispatch.rs`,
-binary `hermes-tui-core-twin`) implement this exact wire. Callers fall back to
+binary `lobotomy-tui-core-twin`) implement this exact wire. Callers fall back to
 the in-process twin on any refusal, spawn failure, or non-x86_64-Linux target.

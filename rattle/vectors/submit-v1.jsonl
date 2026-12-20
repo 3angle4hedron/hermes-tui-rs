@@ -223,7 +223,7 @@
 {"name": "starmap-links", "running": false, "busy": false, "input": "/starmap links", "expect": {"kind": "CMD_STARMAP", "arg": "links"}}
 {"name": "starmap-padded", "running": false, "busy": false, "input": "  /starmap   skills   parity  ", "expect": {"kind": "CMD_STARMAP", "arg": "skills   parity"}}
 {"name": "starmap-running-busy", "running": true, "busy": false, "input": "/starmap", "expect": {"kind": "BUSY"}}
-{"name": "import-list", "running": false, "busy": false, "input": "/import list claude 5", "expect": {"kind": "CMD_IMPORT", "arg": "list claude 5"}}
+{"name": "import-list", "running": false, "busy": false, "input": "/import list agent 5", "expect": {"kind": "CMD_IMPORT", "arg": "list agent 5"}}
 {"name": "import-apply", "running": false, "busy": false, "input": "/import --apply 2", "expect": {"kind": "CMD_IMPORT", "arg": "--apply 2"}}
 {"name": "import-bare", "running": false, "busy": false, "input": "  /import   ", "expect": {"kind": "CMD_IMPORT", "arg": ""}}
 {"name": "cron-list", "running": false, "busy": false, "input": "/cron list --all", "expect": {"kind": "CMD_CRON", "arg": "list --all"}}

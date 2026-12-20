@@ -1,12 +1,12 @@
 //! `/sessions` — saved-session management for the TUI.
 //!
-//! `list`, `rename`, `delete` and `export` run the matching `hermes sessions`
+//! `list`, `rename`, `delete` and `export` run the matching `lobotomy sessions`
 //! verb as an argv child (never a shell), the same contract the CLI documents.
 //! `search`, `branch` and `undo` have no CLI verb, so they read and write the
 //! profile's `state.db` directly with `rusqlite`: search matches titles and
 //! active message text, branch copies the parent row and its active messages
 //! into a child session, and undo soft-deletes (`active = 0`) every active
-//! message from the N-th-newest user turn onward — the same shape Hermes's own
+//! message from the N-th-newest user turn onward — the same shape Lobotomy Labs's own
 //! `/branch` and `/undo` write. `resume` is handled by the app (it only sets
 //! `--resume` on the next turn).
 
@@ -160,7 +160,7 @@ pub fn parse(arg: &str) -> Result<Action, String> {
     }
 }
 
-/// `hermes` argv for the CLI-backed verbs; `None` for the native ones.
+/// `lobotomy` argv for the CLI-backed verbs; `None` for the native ones.
 pub fn cli_argv(profile: &str, action: &Action) -> Result<Option<Vec<String>>, String> {
     let mut argv = vec!["-p".to_string(), profile.to_string(), "sessions".to_string()];
     match action {
@@ -246,7 +246,7 @@ pub fn run_cli(binary: &Path, args: &[String], cwd: &Path, timeout: Duration) ->
             });
         }
     }
-    let mut child = command.spawn().map_err(|e| format!("could not start hermes: {e}"))?;
+    let mut child = command.spawn().map_err(|e| format!("could not start lobotomy: {e}"))?;
     let out = drain(child.stdout.take());
     let err = drain(child.stderr.take());
     let start = Instant::now();
@@ -262,9 +262,9 @@ pub fn run_cli(binary: &Path, args: &[String], cwd: &Path, timeout: Duration) ->
                 }
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("hermes timed out after {timeout:?}"));
+                return Err(format!("lobotomy timed out after {timeout:?}"));
             }
-            Err(e) => return Err(format!("waiting for hermes: {e}")),
+            Err(e) => return Err(format!("waiting for lobotomy: {e}")),
         }
     };
     let text =
@@ -278,7 +278,7 @@ pub fn run_cli(binary: &Path, args: &[String], cwd: &Path, timeout: Duration) ->
         Ok(if shown.is_empty() { "done (no output)".to_string() } else { shown })
     } else {
         let code = status.code().map_or_else(|| "signal".to_string(), |c| c.to_string());
-        Err(format!("hermes exited ({code})\n{shown}"))
+        Err(format!("lobotomy exited ({code})\n{shown}"))
     }
 }
 
@@ -286,11 +286,11 @@ pub fn run_cli(binary: &Path, args: &[String], cwd: &Path, timeout: Duration) ->
 
 /// The profile's `state.db` path: `<root>/state.db` for `default`,
 /// `<root>/profiles/<profile>/state.db` for a named profile. `<root>` is
-/// `$HERMES_HOME` when set, else `~/.hermes`.
+/// `$LOBOTOMY_HOME` when set, else `~/.lobotomy`.
 pub fn state_db_path(home: &Path, profile: &str) -> PathBuf {
-    let root = match std::env::var_os("HERMES_HOME") {
+    let root = match std::env::var_os("LOBOTOMY_HOME") {
         Some(v) if !v.is_empty() => PathBuf::from(v),
-        _ => home.join(".hermes"),
+        _ => home.join(".lobotomy"),
     };
     if profile == "default" { root.join("state.db") } else { root.join("profiles").join(profile).join("state.db") }
 }
@@ -674,30 +674,30 @@ pub fn undo(home: &Path, profile: &str, session: &str, turns: usize) -> Result<U
 pub(crate) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
-pub(crate) struct HermesHomeGuard {
+pub(crate) struct LobotomyLabsHomeGuard {
     previous: Option<std::ffi::OsString>,
 }
 
 #[cfg(test)]
-impl HermesHomeGuard {
-    /// Point `HERMES_HOME` at `home/.hermes` for the guard's lifetime.
+impl LobotomyLabsHomeGuard {
+    /// Point `LOBOTOMY_HOME` at `home/.lobotomy` for the guard's lifetime.
     pub(crate) fn set(home: &Path) -> Self {
-        let previous = std::env::var_os("HERMES_HOME");
+        let previous = std::env::var_os("LOBOTOMY_HOME");
         // SAFETY: callers hold `ENV_LOCK` for the whole test, so no other test thread
         // reads or writes the environment concurrently.
-        unsafe { std::env::set_var("HERMES_HOME", home.join(".hermes")) };
+        unsafe { std::env::set_var("LOBOTOMY_HOME", home.join(".lobotomy")) };
         Self { previous }
     }
 }
 
 #[cfg(test)]
-impl Drop for HermesHomeGuard {
+impl Drop for LobotomyLabsHomeGuard {
     fn drop(&mut self) {
         // SAFETY: the guard is dropped while the test still holds `ENV_LOCK`.
         unsafe {
             match &self.previous {
-                Some(v) => std::env::set_var("HERMES_HOME", v),
-                None => std::env::remove_var("HERMES_HOME"),
+                Some(v) => std::env::set_var("LOBOTOMY_HOME", v),
+                None => std::env::remove_var("LOBOTOMY_HOME"),
             }
         }
     }
@@ -745,7 +745,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-sessions-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-sessions-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -804,7 +804,7 @@ mod tests {
     fn search_branch_and_undo_work_on_the_store() {
         let _lock = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("store");
-        let _guard = HermesHomeGuard::set(&home);
+        let _guard = LobotomyLabsHomeGuard::set(&home);
         let conn = db(&home);
         drop(conn);
         let found = search(&home, "default", "second").unwrap();
@@ -858,7 +858,7 @@ mod tests {
     fn branch_default_title_increments_in_lineage() {
         let _lock = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("titles");
-        let _guard = HermesHomeGuard::set(&home);
+        let _guard = LobotomyLabsHomeGuard::set(&home);
         let conn = db(&home);
         drop(conn);
         let first = branch(&home, "default", "s1", None).unwrap();

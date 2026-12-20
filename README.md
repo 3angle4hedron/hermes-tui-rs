@@ -1,14 +1,14 @@
-# hermes-tui
+# lobotomy-tui
 
-<img src="docs/hero.svg" width="1200" alt="hermes-tui — ratatui terminal front-end for the Hermes CLI">
+<img src="docs/hero.svg" width="1200" alt="lobotomy-tui — ratatui terminal front-end for the Lobotomy Labs CLI">
 
 **A ratatui terminal front-end for the Lobotomy stack: streaming chat, markdown and tool cards, `@file` mentions, session resume, token/cost bars, and live stack health.**
 
 <br>
 
-[![ci](https://img.shields.io/github/actions/workflow/status/Lobotomy-Labs/hermes-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/Lobotomy-Labs/hermes-tui-rs/actions/workflows/ci.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/Lobotomy-Labs/lobotomy-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/Lobotomy-Labs/lobotomy-tui-rs/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
-[![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/Lobotomy-Labs/hermes-tui-rs/releases/latest)
+[![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/Lobotomy-Labs/lobotomy-tui-rs/releases/latest)
 [![rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
 
 ```
@@ -21,10 +21,10 @@
 
 ## What this part is
 
-**What:** One Rust terminal binary that drives the Hermes CLI as an argv child and renders its stream-json output as chat beside a measured health panel for powerkit-hub, lobby-hub, littlebit and free-council.
+**What:** One Rust terminal binary that drives the Lobotomy Labs CLI as an argv child and renders its stream-json output as chat beside a measured health panel for powerkit-hub, lobby-hub, littlebit and free-council.
 **Why:** Gives the stack a fast terminal chat surface that shows whether the other parts are up at a glance.
-**Interfaces:** CLI `hermes-tui -p PROFILE`, `hermes-tui -p PROFILE --resume latest`, `hermes-tui --hermes PATH`, `hermes-tui --no-stack`
-**Health:** `hermes-tui --version`
+**Interfaces:** CLI `lobotomy-tui -p PROFILE`, `lobotomy-tui -p PROFILE --resume latest`, `lobotomy-tui --lobotomy PATH`, `lobotomy-tui --no-stack`
+**Health:** `lobotomy-tui --version`
 **Depends on:** none · **Used by:** none · self-description: `stack-part.json`
 
 
@@ -38,18 +38,18 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 
 | Part | Role |
 |---|---|
-| [hermes-powerkit](https://github.com/Lobotomy-Labs/hermes-powerkit) | setup and control plane |
-| [littlebit-hermes-rs](https://github.com/Lobotomy-Labs/littlebit-hermes-rs) | local skill runtime and tiny models |
+| [lobotomy-powerkit](https://github.com/Lobotomy-Labs/lobotomy-powerkit) | setup and control plane |
+| [littlebit-lobotomy-rs](https://github.com/Lobotomy-Labs/littlebit-lobotomy-rs) | local skill runtime and tiny models |
 | [lobby-multiplayer-rs](https://github.com/Lobotomy-Labs/lobby-multiplayer-rs) | multi-agent build board and group council |
 | [free-council-rs](https://github.com/Lobotomy-Labs/free-council-rs) | free LLM tracker, key page and councils |
 | [lobby-hub-rs](https://github.com/Lobotomy-Labs/lobby-hub-rs) | group-question HTTP hub |
-| [hermes-tui-rs](https://github.com/Lobotomy-Labs/hermes-tui-rs) | terminal front-end |
+| [lobotomy-tui-rs](https://github.com/Lobotomy-Labs/lobotomy-tui-rs) | terminal front-end |
 | [researcher-loop-rs](https://github.com/Lobotomy-Labs/researcher-loop-rs) | free research worker feeding LittleBit |
 | [audit-agent-rs](https://github.com/Lobotomy-Labs/audit-agent-rs) | repo and stack audit CLI |
 | [powerkit-android](https://github.com/Lobotomy-Labs/powerkit-android) | one-click hub and Android app |
 | [bot-avatars-rs](https://github.com/Lobotomy-Labs/bot-avatars-rs) | procedural + realistic-anime avatar generator |
 | [platform-dev-rs](https://github.com/Lobotomy-Labs/platform-dev-rs) | multi-platform dev, emulation and phone CLI + skills + plugin |
-| [config-ref-rs](https://github.com/Lobotomy-Labs/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
+| [config-ref-rs](https://github.com/Lobotomy-Labs/config-ref-rs) | agent CLI config interop and inspector |
 | [license-guard-rs](https://github.com/Lobotomy-Labs/license-guard-rs) | licence policy check and licence-writing CLI + skill |
 | [host-exec-rs](https://github.com/Lobotomy-Labs/host-exec-rs) | token-gated loopback host-command bridge |
 | [agent-cli-rs](https://github.com/Lobotomy-Labs/agent-cli-rs) | clean-room agentic coding CLI |
@@ -58,11 +58,11 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | secure-tree-rs | repo inventory, git-bundle backup, restore proof, encrypted single-repo snapshot and GitHub hardening CLI + skill |
 | ciphersphere-rs | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
 | ballast-rs | investor toolkit: measured strategies, portfolio sizing and drift, bootstrap projections, risk quiz, live quotes |
-| jarvis-vr-rs | voice assistant core, VR client protocol hub and installable WebXR app for Hermes |
+| jarvis-vr-rs | voice assistant core, VR client protocol hub and installable WebXR app for Lobotomy Labs |
 | demiurge-rs | Demiurge studio core (Rust): requests, kinds, measured gate, pricing, catalogue, storefront serve/export, egui floor window |
 | announce-rs | release announcer for X and LinkedIn |
 | oldpy-rs | parity smoke test |
-| hermes-port-rs | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
+| lobotomy-port-rs | port a machine's prior AI setup into Lobotomy Labs — scan, plan, safe apply, Rust rebuild plans |
 | [artbridge-rs](https://github.com/Lobotomy-Labs/artbridge-rs) | bridge and control client for 19 installed design apps |
 | [token-spend-rs](https://github.com/Lobotomy-Labs/token-spend-rs) | token cost and spend analysis |
 | [errfix-rs](https://github.com/Lobotomy-Labs/errfix-rs) | report errors and fix them |
@@ -70,40 +70,40 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [lane-router-rs](https://github.com/Lobotomy-Labs/lane-router-rs) | lane router: work category -> model chain, reasoning effort, fallback and picker |
 | [dag-run-rs](https://github.com/Lobotomy-Labs/dag-run-rs) | DAG node runs: goal -> graph of nodes, parallel ready nodes, write-scope isolation, repair and verify |
 | [skill-router-rs](https://github.com/Lobotomy-Labs/skill-router-rs) | skill router: index the shared skill library and route a task to the expert skills that fit |
-| [hermes-parity-rs](https://github.com/Lobotomy-Labs/hermes-parity-rs) | parity agent group: capability snapshot, parity matrix across every Hermes version, per-version builder agents, check/build/release, timer |
-| [hermes-backup-rs](https://github.com/Lobotomy-Labs/hermes-backup-rs) | profile backup, verify and restore |
+| [lobotomy-parity-rs](https://github.com/Lobotomy-Labs/lobotomy-parity-rs) | parity agent group: capability snapshot, parity matrix across every Lobotomy Labs version, per-version builder agents, check/build/release, timer |
+| [lobotomy-backup-rs](https://github.com/Lobotomy-Labs/lobotomy-backup-rs) | profile backup, verify and restore |
 | [skill-review-rs](https://github.com/Lobotomy-Labs/skill-review-rs) | skill revision review, approve, rollback, protect |
 | [gateway-trust-rs](https://github.com/Lobotomy-Labs/gateway-trust-rs) | gateway TLS pinning and credential hygiene audit |
 | [context-meter-rs](https://github.com/Lobotomy-Labs/context-meter-rs) | chat context usage estimate and compaction planner |
 
 - **How it works together:** [HOW-IT-WORKS.md](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/HOW-IT-WORKS.md)
-- **Stack manifest:** [stack.json](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/stack.json) · stack version `0.5.0` · this part `hermes-tui-rs` (commit record lives in stack.json, not here: a part README citing its own commit hash can never be committed in sync)
+- **Stack manifest:** [stack.json](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/stack.json) · stack version `0.5.0` · this part `lobotomy-tui-rs` (commit record lives in stack.json, not here: a part README citing its own commit hash can never be committed in sync)
 - **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/POSITIONING.md)
 <!-- STACK:AUTO:END stack -->
 
 ## About
 
-`hermes-tui` is one Rust binary for the terminal. It drives the Hermes CLI you already have
-(`hermes -p <profile> chat --format stream-json --query-file -`), renders the newline-delimited
+`lobotomy-tui` is one Rust binary for the terminal. It drives the Lobotomy Labs CLI you already have
+(`lobotomy -p <profile> chat --format stream-json --query-file -`), renders the newline-delimited
 JSON stream as a chat, and puts a measured health panel for the rest of the stack beside it
 (powerkit-hub, lobby-hub, littlebit, free-council).
 
 ## Quick start
 
 ```sh
-hermes-tui -p dev                 # chat with Hermes profile "dev"
-hermes-tui -p dev --resume latest # pick up the most recent session
-cargo build --release --bin fake-hermes
-hermes-tui --hermes target/release/fake-hermes   # try it with no model or network
+lobotomy-tui -p dev                 # chat with Lobotomy Labs profile "dev"
+lobotomy-tui -p dev --resume latest # pick up the most recent session
+cargo build --release --bin fake-lobotomy
+lobotomy-tui --lobotomy target/release/fake-lobotomy   # try it with no model or network
 ```
 
-<p align="center"><img src="docs/img/hero.png" alt="hermes-tui: markdown chat, a tool card, a highlighted Rust code fence and the stack panel" width="900"></p>
+<p align="center"><img src="docs/img/hero.png" alt="lobotomy-tui: markdown chat, a tool card, a highlighted Rust code fence and the stack panel" width="900"></p>
 
 <p align="center"><sub>Real renderer output: a fixture stream-json session fed through the real event parser, <code>App</code> and <code>ui::draw</code> on ratatui's <code>TestBackend</code> (120×39 cells), exported to HTML by <code>examples/frame.rs</code> and screenshotted with headless Chrome. The stack panel in the picture is a live measurement from this machine (2026-12-18).</sub></p>
 
 ## What it does
 
-- **Streaming chat** — each message spawns `hermes` with an argv array (never a shell) and reads
+- **Streaming chat** — each message spawns `lobotomy` with an argv array (never a shell) and reads
   `system/init` → `text` deltas → `tool_use` / `tool_result` → terminal `result`. Text streams into
   the viewport with a block cursor while the turn runs.
 - **Markdown** — headings, bold/italic, inline code, links, bullets, numbered items, blockquotes and
@@ -131,7 +131,7 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
   `/resume <id|latest>`, `/sessions [verb]`, `/usage [verb]` (command center),
   `/spend [verb]` (spend report), `/starmap [view] [query]` (skills/memory/agents graph),
-  `/import [verb]` (session import from Claude Code / Codex),
+  `/import [verb]` (session import from an agent CLI / Codex),
   `/cron [verb]` (routines: CRUD, pause/resume, trigger, history),
   `/inbox [verb]` (cron delivery to the inbox),
   `/stack`, `/mode [chat|plan|build|auto]`,
@@ -139,32 +139,32 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
 
 ## Stack
 
-| Component | How `hermes-tui` uses it |
+| Component | How `lobotomy-tui` uses it |
 | --- | --- |
-| `hermes` CLI | Spawns `hermes -p <profile> chat --format stream-json --query-file -` with an argv array, never a shell |
+| `lobotomy` CLI | Spawns `lobotomy -p <profile> chat --format stream-json --query-file -` with an argv array, never a shell |
 | **powerkit-hub** (:8788) | Health check in the `/stack` panel |
 | **lobby-hub** (:8790) | Health check in the `/stack` panel |
 | **littlebit** | `littlebit runtime status` + `littlebit packs list` in the `/stack` panel |
 | **free-council** | `free-council seats list` in the `/stack` panel |
-| **fake-hermes** (bundled Rust binary) | Offline demo and integration-test engine with no model or network |
+| **fake-lobotomy** (bundled Rust binary) | Offline demo and integration-test engine with no model or network |
 
-## How it talks to Hermes
+## How it talks to Lobotomy Labs
 
-Verified against Hermes Agent **v0.23.6** on this machine (2026-12-18) with
-`hermes chat --help`, `hermes gateway --help`, `hermes sessions --help`, and real runs:
+Verified against Lobotomy Labs Agent **v0.23.6** on this machine (2026-12-18) with
+`lobotomy chat --help`, `lobotomy gateway --help`, `lobotomy sessions --help`, and real runs:
 
 ```text
-hermes -p <profile> chat --format stream-json --query-file - [--model <id>] [--resume <id|latest>]
+lobotomy -p <profile> chat --format stream-json --query-file - [--model <id>] [--resume <id|latest>]
 ```
 
-- `-p/--profile` is pre-parsed by Hermes from argv; the profile is read from `~/.hermes/profiles/<name>`.
+- `-p/--profile` is pre-parsed by Lobotomy Labs from argv; the profile is read from `~/.lobotomy/profiles/<name>`.
 - `--format stream-json` requires `-q/--query-file` and implies quiet mode.
 - `--query-file -` reads the one query from stdin, so prompts with `@file` content are never
   shell-interpreted and never hit argv length limits. The pipe is closed right after the write.
 - The stream is newline-delimited JSON. Observed live: `system/init` (empty `model`/`session_id`),
   `text` deltas, and a terminal `result` carrying `session_id`, `exit_code`, `text`,
   `tokens {input, output, total, cache_read, cache_write}` and `duration_ms`. `tool_use` and
-  `tool_result` (from `hermes_cli/stream_json.py`) are parsed when present.
+  `tool_result` (from `lobotomy_cli/stream_json.py`) are parsed when present.
 - The stream has **no cost field**; the bar shows `cost —` unless an event carries `cost_usd` or
   `cost`. Tokens come straight from the `result` event.
 - A resumed run returns the same `session_id`. One-shot runs that need a human exit with code 3;
@@ -178,19 +178,19 @@ hermes -p <profile> chat --format stream-json --query-file - [--model <id>] [--r
 
 | Check | Result |
 | --- | --- |
-| `hermes --version` | Hermes Agent v0.23.6+1.g5ff4931.dirty · stable |
-| One-shot stream | `hermes -p dev chat -q "Reply with just: ok" --format stream-json` → `init` + `text "ok"` + `result` (29,259 in / 74 out, 10.5 s) |
+| `lobotomy --version` | Lobotomy Labs Agent v0.23.6+1.g5ff4931.dirty · stable |
+| One-shot stream | `lobotomy -p dev chat -q "Reply with just: ok" --format stream-json` → `init` + `text "ok"` + `result` (29,259 in / 74 out, 10.5 s) |
 | Session resume (CLI) | `--resume latest` on the second call returned the same `local-fef58e4b…` id (58,600 in / 90 out, cache_read 16,896, 9.8 s) |
 | Live TUI over a pty | prompt in profile `dev` → `● streaming` → reply `ok`, `● ready`, 16.7 s, ~31.3k in / 124 out / cache 0, `cost —`, session `local-06775934…`; stack panel showed live hub values |
 | Stack panel | `powerkit-hub  ok` · `lobby-hub  ok (lobby-hub 0.1.0)` · `littlebit  linux stopped, s25 stopped · 0 packs` · `free-council  3 ready / 13 providers` |
 | Demo with fake engine | `sh examples/demo.sh` under a pty → exit 0; tool card, highlighted code, stack panel, `/help`, `/quit` |
-| Tests | 87 total: 81 unit + 6 integration (fake `hermes` script for stream/argv/resume, mock TCP listener for `/health`) |
+| Tests | 87 total: 81 unit + 6 integration (fake `lobotomy` script for stream/argv/resume, mock TCP listener for `/health`) |
 | Gates | `cargo fmt --check`, `clippy --all-targets -D warnings`, `cargo test`, `RUSTDOCFLAGS=-D warnings cargo doc`, `cargo build --release --locked`, `sh -n install.sh` all clean |
 
 ## Install
 
 ```sh
-./install.sh        # cargo build --release --locked, then ~/.local/bin/hermes-tui
+./install.sh        # cargo build --release --locked, then ~/.local/bin/lobotomy-tui
 ```
 
 `PREFIX` overrides `~/.local`. From a checkout:
@@ -204,9 +204,9 @@ cargo build --release --locked
 
 ## Requirements
 
-Rust 1.88+, a terminal with ANSI colours, and `hermes` on `PATH` (or `--hermes <path>`).
-Without `hermes` the binary prints what is missing and exits 1; build the bundled Rust fake engine
-with `cargo build --release --bin fake-hermes` and run `--hermes target/release/fake-hermes` for
+Rust 1.88+, a terminal with ANSI colours, and `lobotomy` on `PATH` (or `--lobotomy <path>`).
+Without `lobotomy` the binary prints what is missing and exits 1; build the bundled Rust fake engine
+with `cargo build --release --bin fake-lobotomy` and run `--lobotomy target/release/fake-lobotomy` for
 the whole UI with no network.
 
 ## Keys and commands
@@ -227,7 +227,7 @@ the whole UI with no network.
 | `/help` | list the commands and keys |
 | `/quit` | exit |
 | `/clear` | clear the transcript, token totals and session; the next message starts fresh |
-| `/profile [name]` | list profiles in `~/.hermes/profiles`, or switch profile (new session) |
+| `/profile [name]` | list profiles in `~/.lobotomy/profiles`, or switch profile (new session) |
 | `/model [id]` | show/set the `--model` override; `/model -` clears it |
 | `/resume <id\|latest>` | resume that session on the next message |
 | `/sessions [verb]` | saved sessions: `list [limit]`, `search <q>`, `resume <id\|latest>`, `rename <id> <title>`, `delete <id>`, `branch [name]`, `undo [N]`, `export <id> [format] [output]` |
@@ -239,22 +239,22 @@ the whole UI with no network.
 | `/usage [overview\|analytics [days]\|insights [days]\|pause [reason]\|resume]` | command center: live session + pause state + stored usage overview, pause/resume via the ESTOP sentinel, token/cost/model/day analytics and derived insights from `state.db` |
 | `/spend [<window>\|savings [<window>]\|report [<window>] [by <dim>]\|scan]` | spend report from the `spend` CLI (token-spend-rs, fixed argv): totals, breakdowns by model/provider/profile/session, savings, burn and budget |
 | `/starmap [all\|agents\|skills\|memory\|links] [query]` | skills/memory/agents graph scanned from the local tree: totals, ASCII ring map, clusters, and per-view listings with a filter |
-| `/import [list [claude\|codex] [limit]\|preview <n>\|<n>\|--apply <n>\|--apply <claude\|codex> <path>]` | session import from Claude Code (`~/.claude/projects`) and Codex CLI (`~/.codex/sessions`): list newest first, dry-run preview, then `--apply` writes the session and its turns into the profile's `state.db` with `origin_json.imported_from` provenance (re-imports return the existing id) |
+| `/import [list [agent\|codex] [limit]\|preview <n>\|<n>\|--apply <n>\|--apply <agent\|codex> <path>]` | session import from an agent CLI (`~/.claude/projects`) and Codex CLI (`~/.codex/sessions`): list newest first, dry-run preview, then `--apply` writes the session and its turns into the profile's `state.db` with `origin_json.imported_from` provenance (re-imports return the existing id) |
 | `/cron [list [--all]\|show <id>\|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]\|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]\|pause <id> [--reason R] [--apply]\|resume <id> [--apply]\|trigger <id> [--apply]\|remove <id> [--apply]\|history [id] [limit]]` | routines: list/show the profile's `cron/jobs.json`, create/edit/pause/resume/trigger/remove jobs (dry-run unless `--apply`), and read run history from `cron/executions.db`; native in `src/cron.rs`, no gateway |
 | `/inbox [list [limit]\|show <n\|id>\|read <n\|id> [--apply]\|unread <n\|id> [--apply]\|read-all [--apply]]` | cron delivery to the inbox: runs filed with `--deliver inbox` (`cron_inbox` marker on the profile's `state.db` session), newest first, unread watermark shared with every client; read/unread are dry-run unless `--apply`; native in `src/inbox.rs`, no gateway |
 
-CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
+CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--lobotomy`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).
 
 ## Limits (read this before filing a bug)
 
-- **One-shot engine.** Hermes `chat --format stream-json` runs non-interactively; a turn that
+- **One-shot engine.** Lobotomy Labs `chat --format stream-json` runs non-interactively; a turn that
   needs a human exits 3 and the TUI reports that in an error card. `reasoning`, `approval` and
   `clarify` stream events are parsed and rendered as cards, and `/approve` answers the pending
   card by sending the decision back on the session — live in-turn prompts over the gateway
-  WebSocket are still P1. `--yolo` is passed through only if you put it in `HERMES_BIN`-style
+  WebSocket are still P1. `--yolo` is passed through only if you put it in `LOBOTOMY_BIN`-style
   wrappers; it is not exposed as a flag here.
-- **Cost is usually blank.** `hermes` stream-json `result` has tokens but no price; `cost —` is
+- **Cost is usually blank.** `lobotomy` stream-json `result` has tokens but no price; `cost —` is
   expected. Events that do carry `cost_usd`/`cost` are summed across turns.
 - **No images, rewind, `/btw`, diff cards, find bar, or mouse selection** in this release. See
   the roadmap below.
@@ -268,7 +268,7 @@ CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd
 
 ```sh
 cargo test --locked                                   # 81 unit + 6 integration tests
-HERMES_TUI_BLESS=1 cargo test --locked snapshot       # re-bless tests/fixtures/frame_midnight_96x26.txt
+LOBOTOMY_TUI_BLESS=1 cargo test --locked snapshot       # re-bless tests/fixtures/frame_midnight_96x26.txt
 cargo run --example frame -- /tmp/hero.html midnight  # render the README frame from examples/fixtures/session.jsonl
 sh examples/demo.sh                                   # pty demo against the Rust fake engine
 ```
@@ -278,7 +278,7 @@ Layout and data flow: [ARCHITECTURE.md](ARCHITECTURE.md). Contributing rules:
 
 ### Roadmap (P1 and beyond)
 
-- `hermes gateway attach --json` WebSocket client: approvals, clarify, rewind, `/btw`, diff cards,
+- `lobotomy gateway attach --json` WebSocket client: approvals, clarify, rewind, `/btw`, diff cards,
   live session list, subagent/process panels.
 - Image attach (`--image` / gateway `image.attach_bytes`), lobby group-ask panel
   (`lobby-hub` `POST /ask`), theme files, user config file.
@@ -298,7 +298,7 @@ Thank you to everyone whose work this part stands on.
 **Upstream and inspiration**
 
 - **Rust, Cargo, clippy and rustfmt** — the Rust Project Developers and contributors (rust-lang.org); everything here is Rust.
-- [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) — the Hermes Agent gateway, CLI, protocol and docs this part plugs into; thank you to Nous Research and every Hermes contributor.
+- Upstream projects and AI assistance: [CREDITS.md](CREDITS.md).
 - [Lobotomy-Labs/lobotomy-stack](https://github.com/Lobotomy-Labs/lobotomy-stack) — the umbrella manifest, install order and stack contract this part lives in; thank you, Hunter.
 
 **Direct dependencies** (`Cargo.toml`; versions from `Cargo.lock`)
@@ -319,7 +319,7 @@ Lobotomy stack: features and UX ideas were inspired by it, but **no code, commen
 palettes or tests were copied**, and the two projects are not affiliated. The same credit is noted
 in [CHANGELOG.md](CHANGELOG.md) and [docs/MANUAL.md](docs/MANUAL.md).
 
-**AI-assisted:** Anthropic Claude via the Claude Code CLI (`claude -p`), OpenAI Codex CLI (`codex exec`), and DeepSeek (`deepseek/deepseek-v4.1-flash-1214` via OpenRouter) for delegated parts — run under the Hermes Agent profile and Hermes Powerkit tooling. Thank you to Anthropic, OpenAI, DeepSeek and Nous Research.
+Upstream projects, AI assistance and their full credits are listed in [CREDITS.md](CREDITS.md).
 
 People and roles: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 

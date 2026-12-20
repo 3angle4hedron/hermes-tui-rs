@@ -1,6 +1,6 @@
-# hermes-tui Rattle core
+# lobotomy-tui Rattle core
 
-The pure submitted-input dispatch decision of `hermes-tui` lives here as a
+The pure submitted-input dispatch decision of `lobotomy-tui` lives here as a
 Rattle core (`core/src/main.rt`, Rust dialect) with a Rust twin in
 `../src/dispatch.rs`. Both speak the `HT1 SUBMIT` wire (`../WIRE.md`) and must
 answer every line identically.
@@ -26,7 +26,7 @@ RATTLE_HOME=~/.local/share/rattle-toolchain/rattle-main/rattle bash rattle/check
 ```
 
 `build.sh` runs `rattle build --unproved` (no proof is checked; this carries no
-theorem) and emits the static x86-64 Linux binary `rattle/build/hermes-tui-rattle`.
+theorem) and emits the static x86-64 Linux binary `rattle/build/lobotomy-tui-rattle`.
 `check.sh` builds it, then runs:
 
 - `tests/conformance.rs`: the pinned vectors in `vectors/submit-v1.jsonl` (every
@@ -41,9 +41,9 @@ theorem) and emits the static x86-64 Linux binary `rattle/build/hermes-tui-rattl
 
 `src/app.rs` calls `dispatch::decide_submit` on submit, which spawns the Rattle
 binary once per submitted input line on x86-64 Linux when the binary is present
-(`HERMES_TUI_RATTLE_BIN` or `rattle/build/hermes-tui-rattle`), and falls back to
+(`LOBOTOMY_TUI_RATTLE_BIN` or `rattle/build/lobotomy-tui-rattle`), and falls back to
 the in-process Rust twin on other targets or when the binary is missing or
-fails. `HERMES_TUI_CORE=twin` forces the twin, `=rattle` prefers the binary. The
+fails. `LOBOTOMY_TUI_CORE=twin` forces the twin, `=rattle` prefers the binary. The
 twin stays the oracle.
 
 Built with `--unproved`: no proof is claimed.

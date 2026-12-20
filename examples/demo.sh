@@ -1,19 +1,19 @@
 #!/bin/sh
-# Run hermes-tui against the fake hermes engine in a pseudo-terminal and feed
+# Run lobotomy-tui against the fake lobotomy engine in a pseudo-terminal and feed
 # it a scripted conversation. Needs `script` (util-linux), `stty`, and a built
 # binary (built here if missing). Exits 0 when the TUI quits cleanly.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
-bin=${HERMES_TUI_BIN:-$root/target/release/hermes-tui}
-fake=${FAKE_HERMES_BIN:-$root/target/release/fake-hermes}
+bin=${LOBOTOMY_TUI_BIN:-$root/target/release/lobotomy-tui}
+fake=${FAKE_LOBOTOMY_BIN:-$root/target/release/fake-lobotomy}
 if [ ! -x "$bin" ] || [ ! -x "$fake" ]; then
   echo "building release binaries..." >&2
-  cargo build --release --locked --manifest-path "$root/Cargo.toml" --bin hermes-tui --bin fake-hermes >&2
+  cargo build --release --locked --manifest-path "$root/Cargo.toml" --bin lobotomy-tui --bin fake-lobotomy >&2
 fi
 rows=${LINES_DEMO:-30}
 cols=${COLUMNS_DEMO:-112}
-cmd="stty rows $rows cols $cols 2>/dev/null; exec $bin --hermes $fake --cwd $root --theme midnight"
+cmd="stty rows $rows cols $cols 2>/dev/null; exec $bin --lobotomy $fake --cwd $root --theme midnight"
 # Keys are sent as CR (\\r) for Enter, the same byte a real terminal sends.
 {
   sleep 1

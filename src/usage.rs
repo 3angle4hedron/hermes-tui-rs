@@ -1,9 +1,9 @@
 //! `/usage` — the TUI command center: overview, pause/resume, usage analytics,
 //! insights.
 //!
-//! Pause/resume read and write the same ESTOP sentinel `hermes pause` /
-//! `hermes resume` use (`$HERMES_HOME/ESTOP`, plus the fleet root
-//! `~/.hermes/ESTOP` when they differ): the body is optional JSON
+//! Pause/resume read and write the same ESTOP sentinel `lobotomy pause` /
+//! `lobotomy resume` use (`$LOBOTOMY_HOME/ESTOP`, plus the fleet root
+//! `~/.lobotomy/ESTOP` when they differ): the body is optional JSON
 //! `{"reason", "engaged_at"}` and any existing file counts as engaged (fail
 //! safe, like `agent/estop.py`). Usage analytics and insights read the
 //! profile's `state.db` directly with `rusqlite` — no child process, no Python
@@ -95,19 +95,19 @@ fn parse_days(rest: &str, verb: &str) -> Result<u32, String> {
 
 // ---------------------------------------------------------------- ESTOP sentinel
 
-/// `$HERMES_HOME` when set, else `~/.hermes` — the same root `sessions` uses.
-fn hermes_root(home: &Path) -> PathBuf {
-    match std::env::var_os("HERMES_HOME") {
+/// `$LOBOTOMY_HOME` when set, else `~/.lobotomy` — the same root `sessions` uses.
+fn lobotomy_root(home: &Path) -> PathBuf {
+    match std::env::var_os("LOBOTOMY_HOME") {
         Some(v) if !v.is_empty() => PathBuf::from(v),
-        _ => home.join(".hermes"),
+        _ => home.join(".lobotomy"),
     }
 }
 
-/// The sentinel paths Hermes honours: the process home first, then the fleet
-/// root `~/.hermes` when it differs.
+/// The sentinel paths Lobotomy Labs honours: the process home first, then the fleet
+/// root `~/.lobotomy` when it differs.
 fn sentinel_paths(home: &Path) -> Vec<PathBuf> {
-    let root = hermes_root(home);
-    let fleet = home.join(".hermes");
+    let root = lobotomy_root(home);
+    let fleet = home.join(".lobotomy");
     let mut paths = vec![root.join("ESTOP")];
     if fleet != root {
         paths.push(fleet.join("ESTOP"));
@@ -145,7 +145,7 @@ pub fn pause_state(home: &Path) -> PauseState {
 
 /// Engage the emergency stop: write the primary sentinel atomically.
 pub fn engage(home: &Path, reason: Option<&str>) -> Result<String, String> {
-    let path = hermes_root(home).join("ESTOP");
+    let path = lobotomy_root(home).join("ESTOP");
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
     }
@@ -624,7 +624,7 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hermes-tui-usage-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lobotomy-tui-usage-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -689,8 +689,8 @@ mod tests {
     fn pause_and_resume_use_the_estop_sentinel() {
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("pause");
-        let _guard = sessions::HermesHomeGuard::set(&home);
-        let root = home.join(".hermes");
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
+        let root = home.join(".lobotomy");
         assert!(!pause_state(&home).engaged);
         assert!(disengage(&home).unwrap().contains("not engaged"));
 
@@ -710,7 +710,7 @@ mod tests {
         assert!(!root.join("ESTOP").exists());
         assert!(!pause_state(&home).engaged);
 
-        // An empty sentinel still counts as engaged (fail safe, like hermes pause).
+        // An empty sentinel still counts as engaged (fail safe, like lobotomy pause).
         std::fs::write(root.join("ESTOP"), b"").unwrap();
         let state = pause_state(&home);
         assert!(state.engaged);
@@ -722,7 +722,7 @@ mod tests {
     fn analytics_aggregates_tokens_models_and_days() {
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("analytics");
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let db_path = sessions::state_db_path(&home, "default");
         std::fs::create_dir_all(db_path.parent().unwrap()).unwrap();
         let conn = db(&home);
@@ -780,7 +780,7 @@ mod tests {
     fn overview_shows_pause_session_and_usage() {
         let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let home = scratch("overview");
-        let _guard = sessions::HermesHomeGuard::set(&home);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&home);
         let db_path = sessions::state_db_path(&home, "default");
         std::fs::create_dir_all(db_path.parent().unwrap()).unwrap();
         let conn = db(&home);
@@ -817,7 +817,7 @@ mod tests {
         // No session store: the overview still renders, the usage line says why.
         let bare = scratch("overview-bare");
         drop(_guard);
-        let _guard = sessions::HermesHomeGuard::set(&bare);
+        let _guard = sessions::LobotomyLabsHomeGuard::set(&bare);
         let text = overview(&bare, "default", &live, DEFAULT_DAYS).unwrap();
         assert!(text.contains("usage (30d): no session store at"), "{text}");
         let _ = std::fs::remove_dir_all(&home);

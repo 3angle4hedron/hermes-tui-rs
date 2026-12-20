@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use hermes_tui::dispatch::{
+use lobotomy_tui::dispatch::{
     SubmitAction, decode_response, encode_request, encode_response, rattle_bin, rattle_decide, twin_decide,
 };
 
@@ -219,7 +219,7 @@ fn rattle_or_skip() -> PathBuf {
     match rattle_bin() {
         Some(p) => p,
         None => {
-            if std::env::var("HERMES_TUI_REQUIRE_RATTLE").ok().as_deref() == Some("1") {
+            if std::env::var("LOBOTOMY_TUI_REQUIRE_RATTLE").ok().as_deref() == Some("1") {
                 panic!("rattle binary missing: run rattle/build.sh");
             }
             eprintln!("rattle binary not built; differential sweep skipped");
@@ -243,7 +243,7 @@ fn randomized_differential_rattle_vs_twin() {
     if rattle.as_os_str().is_empty() {
         return;
     }
-    let twin_bin = PathBuf::from(env!("CARGO_BIN_EXE_hermes-tui-core-twin"));
+    let twin_bin = PathBuf::from(env!("CARGO_BIN_EXE_lobotomy-tui-core-twin"));
     let mut rng = Rng::new(0x00a7_7100_5eed);
     let mut compared = 0usize;
     let mut ignores = 0usize;
