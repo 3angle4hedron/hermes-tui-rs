@@ -17,6 +17,7 @@
 //! `/starmap [all|agents|skills|memory|links] [query]`,
 //! `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
 //! `/cron [verb] [args]`,
+//! `/inbox [verb] [args]`,
 //! a plain message, or an unknown command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
@@ -81,6 +82,8 @@ pub enum CommandAction {
     Import(String),
     /// `/cron [verb] [args]`: routines — CRUD, pause/resume, trigger, history.
     Cron(String),
+    /// `/inbox [verb] [args]`: cron delivery to the inbox.
+    Inbox(String),
     /// Any other `/...` command.
     Unknown(String),
 }
@@ -179,6 +182,7 @@ fn parse_command(text: &str) -> CommandAction {
         "/starmap" => CommandAction::Starmap(arg.to_string()),
         "/import" => CommandAction::Import(arg.to_string()),
         "/cron" => CommandAction::Cron(arg.to_string()),
+        "/inbox" => CommandAction::Inbox(arg.to_string()),
         _ => CommandAction::Unknown(cmd.to_string()),
     }
 }
@@ -365,6 +369,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push_str(&hex_encode(t));
                 out.push('\n');
             }
+            CommandAction::Inbox(t) => {
+                out.push_str("CMD INBOX ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Unknown(t) => {
                 out.push_str("CMD UNKNOWN ");
                 out.push_str(&hex_encode(t));
@@ -441,6 +450,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         hex_action(rest, CommandAction::Import)?
     } else if let Some(rest) = line.strip_prefix("CMD CRON ") {
         hex_action(rest, CommandAction::Cron)?
+    } else if let Some(rest) = line.strip_prefix("CMD INBOX ") {
+        hex_action(rest, CommandAction::Inbox)?
     } else if let Some(rest) = line.strip_prefix("CMD UNKNOWN ") {
         hex_action(rest, CommandAction::Unknown)?
     } else {
@@ -655,6 +666,15 @@ mod tests {
             SubmitAction::Command(CommandAction::Cron("pause abc123 --apply".to_string()))
         );
         assert_eq!(twin_decide(false, false, "/cron"), SubmitAction::Command(CommandAction::Cron(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/inbox list 5"),
+            SubmitAction::Command(CommandAction::Inbox("list 5".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/inbox read 1 --apply"),
+            SubmitAction::Command(CommandAction::Inbox("read 1 --apply".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/inbox"), SubmitAction::Command(CommandAction::Inbox(String::new())));
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -684,6 +704,8 @@ mod tests {
             SubmitAction::Command(CommandAction::Import(String::new())),
             SubmitAction::Command(CommandAction::Cron("list --all".to_string())),
             SubmitAction::Command(CommandAction::Cron(String::new())),
+            SubmitAction::Command(CommandAction::Inbox("list 5".to_string())),
+            SubmitAction::Command(CommandAction::Inbox(String::new())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);

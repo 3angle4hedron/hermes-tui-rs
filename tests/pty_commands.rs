@@ -880,3 +880,92 @@ fn pty_cron_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pty_inbox_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("inbox");
+    let home = dir.join("home");
+    let db_path = home.join(".hermes").join("state.db");
+    fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+    let conn = rusqlite::Connection::open(&db_path).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE sessions (
+            id TEXT PRIMARY KEY, source TEXT, model TEXT, model_config TEXT, parent_session_id TEXT,
+            started_at REAL NOT NULL, ended_at REAL, end_reason TEXT, title TEXT, title_source TEXT,
+            last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+            rewind_count INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0,
+            pinned INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+            runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0, last_read_at REAL,
+            profile_name TEXT);
+         INSERT INTO sessions (id, source, model_config, started_at, ended_at, last_activity_at, last_read_at)
+         VALUES ('run1', 'cron',
+                 '{\"cron_inbox\":{\"job_id\":\"j1\",\"job_name\":\"Daily Digest\",\"delivered_at\":1700000100.0,\"preview\":\"morning summary\"}}',
+                 1700000000.0, 1700000050.0, 1700000050.0, 1700000040.0);",
+    )
+    .unwrap();
+    drop(conn);
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/inbox", Duration::from_millis(800));
+        send(&mut stdin, "/inbox show 1", Duration::from_millis(800));
+        send(&mut stdin, "/inbox read 1", Duration::from_millis(800));
+        send(&mut stdin, "/inbox read 1 --apply", Duration::from_millis(800));
+        send(&mut stdin, "/inbox list", Duration::from_millis(800));
+        send(&mut stdin, "/inbox unread 1 --apply", Duration::from_millis(800));
+        send(&mut stdin, "/inbox read-all", Duration::from_millis(800));
+        send(&mut stdin, "/inbox read-all --apply", Duration::from_millis(800));
+        send(&mut stdin, "/inbox bogus", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(
+        seen.contains("/inbox [list [limit]|show <n|id>|read <n|id>|unread <n|id>|read-all] [--apply]"),
+        "help lists /inbox:\n{seen}"
+    );
+    assert!(seen.contains("Inbox — 1 item(s) · 1 unread"), "/inbox lists the filed run:\n{seen}");
+    assert!(seen.contains("Daily Digest") && seen.contains("morning summary"), "item shown:\n{seen}");
+    assert!(seen.contains("inbox item run1") && seen.contains("unread"), "/inbox show prints details:\n{seen}");
+    assert!(seen.contains("dry run: would mark run1 (Daily Digest) read"), "/inbox read is dry-run:\n{seen}");
+    assert!(seen.contains("marked run1 (Daily Digest) read"), "/inbox read --apply writes:\n{seen}");
+    assert!(seen.contains("Inbox — 1 item(s) · 0 unread"), "read state visible:\n{seen}");
+    assert!(seen.contains("marked run1 (Daily Digest) unread"), "/inbox unread --apply writes:\n{seen}");
+    assert!(seen.contains("dry run: would mark 1 item(s) read"), "/inbox read-all is dry-run:\n{seen}");
+    assert!(seen.contains("marked 1 item(s) read"), "/inbox read-all --apply writes:\n{seen}");
+    assert!(seen.contains("unknown /inbox verb bogus"), "bad verb rejected:\n{seen}");
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

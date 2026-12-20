@@ -15,6 +15,7 @@ use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
 use crate::import;
+use crate::inbox;
 use crate::mentions::{self, MentionLimits};
 use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
@@ -52,6 +53,7 @@ pub const COMMAND_HELP: &str = "\
                    import sessions from Claude Code / Codex (dry-run preview; --apply writes)
 /cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]
                    routines/cron: CRUD, pause/resume, trigger, run history (dry-run; --apply writes)
+/inbox [list [limit]|show <n|id>|read <n|id>|unread <n|id>|read-all] [--apply]  cron inbox (dry-run; --apply writes)
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -924,6 +926,7 @@ impl App {
             CommandAction::Starmap(arg) => self.starmap_command(&arg),
             CommandAction::Import(arg) => self.import_command(&arg),
             CommandAction::Cron(arg) => self.cron_command(&arg),
+            CommandAction::Inbox(arg) => self.inbox_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
@@ -1157,6 +1160,21 @@ impl App {
             }
         };
         match cron::run(&self.home, &self.profile, &action) {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/inbox`: cron delivery to the inbox.
+    fn inbox_command(&mut self, arg: &str) {
+        let action = match inbox::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match inbox::run(&self.home, &self.profile, &action) {
             Ok(text) => self.blocks.push(Block::Info(text)),
             Err(e) => self.blocks.push(Block::Error(e)),
         }
@@ -2796,6 +2814,83 @@ mod tests {
         app.submit();
         assert!(
             matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /cron verb bogus")),
+            "{:?}",
+            app.blocks
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn inbox_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/inbox"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("inboxcmd");
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let db = sessions::state_db_path(&home, "default");
+        fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, source TEXT, model TEXT, model_config TEXT, parent_session_id TEXT,
+                started_at REAL NOT NULL, ended_at REAL, end_reason TEXT, title TEXT, title_source TEXT,
+                last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+                rewind_count INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0,
+                pinned INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+                runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0, last_read_at REAL,
+                profile_name TEXT);
+             INSERT INTO sessions (id, source, model_config, started_at, ended_at, last_activity_at, last_read_at)
+             VALUES ('run1', 'cron',
+                     '{\"cron_inbox\":{\"job_id\":\"j1\",\"job_name\":\"Daily Digest\",\"delivered_at\":1700000100.0,\"preview\":\"morning summary\"}}',
+                     1700000000.0, 1700000050.0, 1700000050.0, 1700000040.0);",
+        )
+        .unwrap();
+        drop(conn);
+        let mut app = app_with(&home);
+        app.blocks.clear();
+
+        app.input.set_text("/inbox".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Inbox — 1 item(s) · 1 unread"), "{t}");
+                assert!(t.contains("Daily Digest"), "{t}");
+                assert!(t.contains("morning summary"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/inbox show 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("inbox item run1") && t.contains("unread")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/inbox read 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("dry run: would mark run1")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/inbox read 1 --apply".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("marked run1") && t.contains("read")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/inbox".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("0 unread")), "{:?}", app.blocks);
+
+        app.input.set_text("/inbox bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /inbox verb bogus")),
             "{:?}",
             app.blocks
         );

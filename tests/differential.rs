@@ -50,6 +50,7 @@ const VERBS: &[&str] = &[
     "/starmap",
     "/import",
     "/cron",
+    "/inbox",
     "/nope",
     "/",
     "/HELP",

@@ -230,3 +230,7 @@
 {"name": "cron-pause", "running": false, "busy": false, "input": "/cron pause abc123 --apply", "expect": {"kind": "CMD_CRON", "arg": "pause abc123 --apply"}}
 {"name": "cron-bare", "running": false, "busy": false, "input": "  /cron   ", "expect": {"kind": "CMD_CRON", "arg": ""}}
 {"name": "cron-running-busy", "running": true, "busy": false, "input": "/cron", "expect": {"kind": "BUSY"}}
+{"name": "inbox-list", "running": false, "busy": false, "input": "/inbox list 5", "expect": {"kind": "CMD_INBOX", "arg": "list 5"}}
+{"name": "inbox-read", "running": false, "busy": false, "input": "/inbox read 1 --apply", "expect": {"kind": "CMD_INBOX", "arg": "read 1 --apply"}}
+{"name": "inbox-bare", "running": false, "busy": false, "input": "  /inbox   ", "expect": {"kind": "CMD_INBOX", "arg": ""}}
+{"name": "inbox-running-busy", "running": true, "busy": false, "input": "/inbox", "expect": {"kind": "BUSY"}}

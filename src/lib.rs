@@ -17,6 +17,7 @@ pub mod dispatch;
 pub mod engine;
 pub mod event;
 pub mod import;
+pub mod inbox;
 pub mod markdown;
 pub mod mentions;
 pub mod mode;

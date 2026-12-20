@@ -174,6 +174,11 @@ says the turn is still running. Submit after the turn finishes.
 | `/cron trigger <id> [--apply]` | fire on the next scheduler tick (`next_run_at`/`manual_run_at` = now); `--apply` writes |
 | `/cron remove <id> [--apply]` | remove the job from `jobs.json`; `--apply` writes |
 | `/cron history [id] [limit]` | run history from `cron/executions.db` (read-only): claimed/finished time, status, error excerpt (default 20, max 200) |
+| `/inbox` / `/inbox list [limit]` | the profile's inbox: cron runs filed with `deliver=inbox` (the `cron_inbox` marker on the session in `state.db`), newest delivery first, unread marker, job name, age and preview (default 20, max 200) |
+| `/inbox show <n\|id>` | one item's details: session id, job, delivered age, read/unread, running/finished, preview, and the `/sessions resume <id>` line that continues it |
+| `/inbox read <n\|id> [--apply]` | mark an item read (dry-run unless `--apply`); writes the session's `last_read_at` watermark |
+| `/inbox unread <n\|id> [--apply]` | mark an item unread (dry-run unless `--apply`) |
+| `/inbox read-all [--apply]` | mark every unread item read (dry-run unless `--apply`) |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

@@ -207,5 +207,11 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
   `list`, `show` and `history` are read-only; `create`, `edit`, `pause`, `resume`,
   `trigger` and `remove` are dry-run unless `--apply` (the only write path). Schedules
   are parsed and next-run is computed in the host's local zone.
+  `/inbox` shows cron delivery to the inbox natively in `src/inbox.rs`: it reads the
+  profile's `state.db` with `rusqlite` for live sessions whose `model_config` carries
+  the `cron_inbox` marker (the row the scheduler files on a `deliver=inbox` run),
+  newest delivery first, unread from the same `last_read_at` watermark every client
+  shares; `list`/`show` are read-only and `read`/`unread`/`read-all` are dry-run
+  unless `--apply` (the only write path).
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

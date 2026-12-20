@@ -5,6 +5,16 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Inbox (`/inbox`).** `/inbox [list [limit]|show <n|id>|read <n|id> [--apply]|unread <n|id> [--apply]|read-all [--apply]]`
+  shows cron delivery to the inbox natively in `src/inbox.rs`: it reads the profile's
+  `state.db` with `rusqlite` for live sessions whose `model_config` carries the `cron_inbox`
+  marker (filed by a `deliver=inbox` cron run), newest delivery first, skipping compressed
+  roots, with unread from the shared `last_read_at` watermark (NULL = read, 0 = unread,
+  activity postdates the watermark). `list`/`show` are read-only; `read`, `unread` and
+  `read-all` are dry-run unless `--apply` (the only write path). In `COMMAND_HELP`,
+  dispatch (Rust twin and Rattle core), WIRE, conformance vectors, differential sweep and
+  a PTY test.
+
 - **Routines / cron (`/cron`).** `/cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]`
   manages the profile's cron routines natively in `src/cron.rs`: reads and writes the same
   `cron/jobs.json` the Hermes scheduler ticks (atomic tmp+rename, 0600, unknown fields
