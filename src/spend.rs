@@ -165,7 +165,7 @@ pub fn valid_window(spec: &str) -> bool {
 }
 
 fn not_installed(e: &std::io::Error) -> String {
-    format!("spend is not installed ({e}) — install token-spend-rs: https://github.com/Hermes-cli-rs/token-spend-rs")
+    format!("spend is not installed ({e}) — install token-spend-rs: https://github.com/Lobotomy-Labs/token-spend-rs")
 }
 
 /// Run `spend` with fixed argv and return its stdout.
