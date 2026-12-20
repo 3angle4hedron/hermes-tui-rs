@@ -16,6 +16,7 @@ use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_fr
 use crate::mentions::{self, MentionLimits};
 use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
+use crate::spend;
 use crate::stack::StackState;
 use crate::style::{WRITING_STYLES, WritingStyle};
 use crate::theme::Theme;
@@ -40,6 +41,8 @@ pub const COMMAND_HELP: &str = "\
                    saved sessions: list, search, resume, rename, delete, branch, undo, export
 /usage [overview|analytics [days]|insights [days]|pause [reason]|resume]
                    command center: overview, pause/resume, usage analytics, insights
+/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]
+                   spend report: totals, by model/provider/profile/session, savings, burn, budget
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -908,6 +911,7 @@ impl App {
             }
             CommandAction::Sessions(arg) => self.sessions_command(&arg),
             CommandAction::Usage(arg) => self.usage_command(&arg),
+            CommandAction::Spend(arg) => self.spend_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
@@ -1060,6 +1064,26 @@ impl App {
                 };
                 usage::overview(&self.home, &self.profile, &live, usage::DEFAULT_DAYS)
             }
+        };
+        match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/spend`: spend report — totals, breakdowns, savings, burn, budget.
+    fn spend_command(&mut self, arg: &str) {
+        let action = match spend::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        let result = match &action {
+            spend::Action::Report { since, by } => spend::report(&self.home, since, *by),
+            spend::Action::Savings { since } => spend::savings(&self.home, since),
+            spend::Action::Scan => spend::scan(&self.home),
         };
         match result {
             Ok(text) => self.blocks.push(Block::Info(text)),
@@ -2349,6 +2373,78 @@ mod tests {
             other => panic!("unexpected {other:?}"),
         }
         unsafe { std::env::remove_var("ERRFIX_BIN") };
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn spend_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/spend"));
+        let home = scratch("spendcmd");
+        let bin = home.join("fake-spend.sh");
+        let report = r#"{"window":{"since":"7d","window_start":"2026-12-13","window_end":"2026-12-20"},
+            "totals":{"records":2,"sessions":2,"requests":10,"messages":20,"total_tokens":1500,
+              "cost_usd":0.25,"metered_usd":0.25,"cost_basis":"2 priced","cache_hit_rate":0.5,
+              "cost_per_request":0.025,"tokens_per_turn":75},
+            "by_model":[{"key":"model-a","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "by_provider":[{"key":"deepseek","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "by_profile":[{"key":"default","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "by_session":[{"key":"s1","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "savings":{"total_window":500,"pct_prompt_avoided":0.05,"usd_saved_window":0.01,
+              "rate_per_million_usd":0.02,"total_today":500,"total_7d":500,"total_30d":500,
+              "total_all_time":500,"sources":[]},
+            "burn":{"today_usd":0.1,"today_tokens":500,"avg7_usd_per_day":0.2,
+              "month_to_date_usd":0.25,"projected_month_usd":6.0},
+            "budget":{"daily_usd":10.0,"monthly_usd":100.0,"warn_pct":80.0,
+              "daily_status":"ok","monthly_status":"ok","alerts":[]}}"#;
+        fs::write(&bin, format!("#!/bin/sh\nprintf '%s' '{}'\n", report.replace('\'', "'\\''"))).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&bin).unwrap().permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&bin, perms).unwrap();
+        }
+        unsafe { std::env::set_var("SPEND_BIN", &bin) };
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/spend".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("spend report · since 7d"), "{t}");
+                assert!(t.contains("totals · 2 records · 2 sessions · 10 requests"), "{t}");
+                assert!(t.contains("by model"), "{t}");
+                assert!(t.contains("by provider"), "{t}");
+                assert!(t.contains("by profile"), "{t}");
+                assert!(t.contains("by session"), "{t}");
+                assert!(t.contains("savings · 500 tokens in window"), "{t}");
+                assert!(t.contains("burn · today $0.1000"), "{t}");
+                assert!(t.contains("budget · daily $10.00 (ok)"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/spend savings 30d".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("spend savings · since 7d")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/spend bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("bad window bogus")),
+            "{:?}",
+            app.blocks
+        );
+        unsafe { std::env::set_var("SPEND_BIN", "/nonexistent/spend-does-not-exist") };
+        app.input.set_text("/spend".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Error(e)) => assert!(e.contains("spend is not installed"), "{e}"),
+            other => panic!("unexpected {other:?}"),
+        }
+        unsafe { std::env::remove_var("SPEND_BIN") };
         let _ = fs::remove_dir_all(&home);
     }
 }

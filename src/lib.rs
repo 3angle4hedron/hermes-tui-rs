@@ -19,6 +19,7 @@ pub mod markdown;
 pub mod mentions;
 pub mod mode;
 pub mod sessions;
+pub mod spend;
 pub mod stack;
 pub mod style;
 pub mod theme;

@@ -189,6 +189,14 @@
 {"name": "usage-resume", "running": false, "busy": false, "input": "/usage resume", "expect": {"kind": "CMD_USAGE", "arg": "resume"}}
 {"name": "usage-padded", "running": false, "busy": false, "input": "  /usage  analytics  14  ", "expect": {"kind": "CMD_USAGE", "arg": "analytics  14"}}
 {"name": "usage-running-busy", "running": true, "busy": false, "input": "/usage analytics", "expect": {"kind": "BUSY"}}
+{"name": "spend-bare", "running": false, "busy": false, "input": "/spend", "expect": {"kind": "CMD_SPEND", "arg": ""}}
+{"name": "spend-window", "running": false, "busy": false, "input": "/spend 30d", "expect": {"kind": "CMD_SPEND", "arg": "30d"}}
+{"name": "spend-by", "running": false, "busy": false, "input": "/spend report 12h by provider", "expect": {"kind": "CMD_SPEND", "arg": "report 12h by provider"}}
+{"name": "spend-savings", "running": false, "busy": false, "input": "/spend savings 7d", "expect": {"kind": "CMD_SPEND", "arg": "savings 7d"}}
+{"name": "spend-scan", "running": false, "busy": false, "input": "/spend scan", "expect": {"kind": "CMD_SPEND", "arg": "scan"}}
+{"name": "spend-padded", "running": false, "busy": false, "input": "  /spend   report  30d  ", "expect": {"kind": "CMD_SPEND", "arg": "report  30d"}}
+{"name": "spend-bogus", "running": false, "busy": false, "input": "/spend bogus", "expect": {"kind": "CMD_SPEND", "arg": "bogus"}}
+{"name": "spend-running-busy", "running": true, "busy": false, "input": "/spend 7d", "expect": {"kind": "BUSY"}}
 {"name":"mode-show","running":false,"busy":false,"input":"/mode","expect":{"kind":"CMD_MODE","arg":""}}
 {"name":"mode-chat","running":false,"busy":false,"input":"/mode chat","expect":{"kind":"CMD_MODE","arg":"chat"}}
 {"name":"mode-plan","running":false,"busy":false,"input":"/mode plan","expect":{"kind":"CMD_MODE","arg":"plan"}}

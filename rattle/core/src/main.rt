@@ -12,6 +12,7 @@
 // `/approve [choice|answer]`, `/reasoning [on|off]`,
 // `/errors [status|jobs|fix <id>|report <id>]`, `/sessions [verb] [args]`,
 // `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
+// `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
 // or a plain message. Executing the
 // action (block updates, engine spawn, profile listing, errfix calls, screen) stays
 // in Rust.
@@ -258,6 +259,7 @@ enum Action {
     ErrorsUsage,
     Sessions(String),
     Usage(String),
+    Spend(String),
     Unknown(String),
 }
 
@@ -341,6 +343,9 @@ fn parse_command(text: &str) -> Action {
     }
     if cmd_s == "/usage" {
         return Action::Usage(String::from(arg_s));
+    }
+    if cmd_s == "/spend" {
+        return Action::Spend(String::from(arg_s));
     }
     Action::Unknown(cmd)
 }
@@ -438,6 +443,11 @@ fn encode(action: &Action) -> String {
         }
         Action::Usage(t) => {
             s.push_str("CMD USAGE ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Spend(t) => {
+            s.push_str("CMD SPEND ");
             s.push_str(&hex(t.as_str()));
             s.push('\n');
         }

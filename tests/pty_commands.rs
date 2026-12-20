@@ -470,3 +470,105 @@ fn pty_usage_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pty_spend_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("spend");
+    let home = dir.join("home");
+    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    // A fake `spend` binary serving the JSON report the real CLI prints.
+    let bin = dir.join("fake-spend.sh");
+    let report = r#"{"window":{"since":"7d","window_start":"2026-12-13","window_end":"2026-12-20"},
+        "totals":{"records":2,"sessions":2,"requests":10,"messages":20,"total_tokens":1500,
+          "cost_usd":0.25,"metered_usd":0.25,"cost_basis":"2 priced","cache_hit_rate":0.5,
+          "cost_per_request":0.025,"tokens_per_turn":75},
+        "by_model":[{"key":"model-a","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+        "by_provider":[{"key":"deepseek","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+        "by_profile":[{"key":"default","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+        "by_session":[{"key":"s1","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+        "savings":{"total_window":500,"pct_prompt_avoided":0.05,"usd_saved_window":0.01,
+          "rate_per_million_usd":0.02,"total_today":500,"total_7d":500,"total_30d":500,
+          "total_all_time":500,"sources":[]},
+        "burn":{"today_usd":0.1,"today_tokens":500,"avg7_usd_per_day":0.2,
+          "month_to_date_usd":0.25,"projected_month_usd":6.0},
+        "budget":{"daily_usd":10.0,"monthly_usd":100.0,"warn_pct":80.0,
+          "daily_status":"ok","monthly_status":"ok","alerts":[]}}"#;
+    fs::write(
+        &bin,
+        format!(
+            "#!/bin/sh\ncase \"$1\" in\n  report) printf '%s' '{}' ;;\n  scan) printf '%s' '{{\"records_total\":2,\"records_written\":1,\"sources\":[]}}' ;;\n  *) echo bad >&2; exit 2 ;;\nesac\n",
+            report.replace('\'', "'\\''")
+        ),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&bin).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&bin, perms).unwrap();
+    }
+
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 50 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("SPEND_BIN", &bin)
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/spend", Duration::from_millis(700));
+        send(&mut stdin, "/spend savings 7d", Duration::from_millis(700));
+        send(&mut stdin, "/spend scan", Duration::from_millis(700));
+        send(&mut stdin, "/spend bogus", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(
+        seen.contains("/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]"),
+        "help lists /spend:\n{seen}"
+    );
+    assert!(seen.contains("spend report · since 7d"), "/spend shows the report:\n{seen}");
+    assert!(seen.contains("totals · 2 records · 2 sessions · 10 requests"), "report totals:\n{seen}");
+    assert!(seen.contains("by model model-a"), "report by model:\n{seen}");
+    assert!(seen.contains("by provider deepseek"), "report by provider:\n{seen}");
+    assert!(seen.contains("by profile default"), "report by profile:\n{seen}");
+    assert!(seen.contains("by session s1"), "report by session:\n{seen}");
+    assert!(seen.contains("savings · 500 tokens in window"), "report savings:\n{seen}");
+    assert!(seen.contains("burn · today $0.1000"), "report burn:\n{seen}");
+    assert!(seen.contains("budget · daily $10.00 (ok)"), "report budget:\n{seen}");
+    assert!(seen.contains("spend savings ·"), "/spend savings prints the savings section:\n{seen}");
+    assert!(seen.contains("spend scan · 2 records · 1 new"), "/spend scan refreshes the store:\n{seen}");
+    assert!(seen.contains("bad window bogus"), "bad window rejected:\n{seen}");
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

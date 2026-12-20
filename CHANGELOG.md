@@ -5,6 +5,16 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Spend report (`/spend`).** `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`
+  runs the Rust `spend` CLI (token-spend-rs) with a fixed argv (`spend report --since
+  <window> --json`, `spend scan --json --offline`) and formats the report natively in
+  `src/spend.rs`: totals (tokens, cost, cost basis, cache hit, cost/request), breakdowns by
+  model, provider, profile and session (plus day/source when asked), savings (window, prompt
+  avoided, est $, per-source rows with no-ledger markers), burn rate (today, 7-day average,
+  month-to-date, projected month), budget caps/status/alerts and subscriptions. `SPEND_BIN`
+  overrides the binary, `~/.local/bin/spend` is the fallback, exit 3 (budget breach) still
+  prints the report. In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance
+  vectors and differential sweep; PTY test drives every verb.
 - **Command center (`/usage`).** `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`
   shows the live session next to the pause state and stored usage totals; `pause` writes the same
   ESTOP sentinel as `hermes pause` (`$HERMES_HOME/ESTOP` with `{"reason", "engaged_at"}`) and

@@ -57,6 +57,7 @@ fn expected(v: &Value) -> SubmitAction {
         "CMD_ERRORS_USAGE" => cmd(CommandAction::ErrorsUsage),
         "CMD_SESSIONS" => cmd(CommandAction::Sessions(arg())),
         "CMD_USAGE" => cmd(CommandAction::Usage(arg())),
+        "CMD_SPEND" => cmd(CommandAction::Spend(arg())),
         "CMD_UNKNOWN" => cmd(CommandAction::Unknown(arg())),
         other => panic!("unknown expect kind {other}"),
     }

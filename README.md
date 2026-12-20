@@ -130,7 +130,8 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
 - **Three themes** — `midnight` (default), `ember`, `paper`.
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
   `/resume <id|latest>`, `/sessions [verb]`, `/usage [verb]` (command center),
-  `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`.
+  `/spend [verb]` (spend report), `/stack`, `/mode [chat|plan|build|auto]`,
+  `/style [<name>|custom <text>|-]`.
 
 ## Stack
 
@@ -232,6 +233,7 @@ the whole UI with no network.
 | `/approve [once\|session\|always\|deny\|<answer>]` | list a pending approval/clarify card, or answer it and send the decision back on the session |
 | `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |
 | `/usage [overview\|analytics [days]\|insights [days]\|pause [reason]\|resume]` | command center: live session + pause state + stored usage overview, pause/resume via the ESTOP sentinel, token/cost/model/day analytics and derived insights from `state.db` |
+| `/spend [<window>\|savings [<window>]\|report [<window>] [by <dim>]\|scan]` | spend report from the `spend` CLI (token-spend-rs, fixed argv): totals, breakdowns by model/provider/profile/session, savings, burn and budget |
 
 CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).

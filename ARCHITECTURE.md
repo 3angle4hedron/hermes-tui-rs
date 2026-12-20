@@ -186,6 +186,10 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
   the profile's `state.db` directly (with `rusqlite`) for search, branch and undo, which have
   no CLI verb. `/usage` is the command center: it reads/writes the ESTOP sentinel
   (`$HERMES_HOME/ESTOP`) for pause/resume and aggregates `state.db` read-only for usage
-  analytics and insights.
+  analytics and insights. `/spend` runs the Rust `spend` CLI (token-spend-rs) with fixed
+  argv (`spend report --since <window> --json`, `spend scan --json --offline`) and formats
+  the JSON report natively in `src/spend.rs` (totals, by model/provider/profile/session,
+  savings, burn, budget); `SPEND_BIN` overrides the binary, `~/.local/bin/spend` is the
+  fallback, exit 3 (budget breach) still prints the report.
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

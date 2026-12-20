@@ -152,6 +152,10 @@ says the turn is still running. Submit after the turn finishes.
 | `/usage insights [days]` | derived highlights: busiest day, top model, pace, average session, cache hit share, costliest session |
 | `/usage pause [reason]` | engage the global emergency stop (`$HERMES_HOME/ESTOP`), like `hermes pause` |
 | `/usage resume` | lift the emergency stop and remove the sentinel |
+| `/spend [<window>] [by <dim>]` | spend report from the `spend` CLI (`--json`, formatted in the TUI): totals, by model/provider/profile/session, savings, burn, budget (default window `7d`; dims `model\|provider\|profile\|session\|day\|source`) |
+| `/spend savings [<window>]` | the savings section only: tokens saved, prompt avoided, est $, per-source rows |
+| `/spend scan` | run `spend scan --json --offline` to refresh the spend store, then show the report |
+| `/spend report [<window>] [by <dim>]` | same as `/spend [<window>] [by <dim>]` |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |
