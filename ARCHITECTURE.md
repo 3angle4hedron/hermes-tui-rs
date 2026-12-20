@@ -184,6 +184,34 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
 - The TUI owns no model credentials and no telemetry. Hermes owns sessions, config, keys and
   tools; `/sessions` shells to `hermes sessions` for list/rename/delete/export and reads/writes
   the profile's `state.db` directly (with `rusqlite`) for search, branch and undo, which have
-  no CLI verb.
+  no CLI verb. `/usage` is the command center: it reads/writes the ESTOP sentinel
+  (`$HERMES_HOME/ESTOP`) for pause/resume and aggregates `state.db` read-only for usage
+  analytics and insights. `/spend` runs the Rust `spend` CLI (token-spend-rs) with fixed
+  argv (`spend report --since <window> --json`, `spend scan --json --offline`) and formats
+  the JSON report natively in `src/spend.rs` (totals, by model/provider/profile/session,
+  savings, burn, budget); `SPEND_BIN` overrides the binary, `~/.local/bin/spend` is the
+  fallback, exit 3 (budget breach) still prints the report. `/starmap` builds the
+  skills/memory/agents graph natively from disk in `src/starmap.rs` — profiles under
+  `~/.hermes/profiles/*`, shared skills under `~/.agents/skills`, profile-local skills, and
+  memory notes (`memories/MEMORY.md`, `USER.md`) — with `related_skills`, ownership and
+  lexical skill↔memory edges; no gateway or plugin. Views: `all` (ASCII ring map +
+  clusters), `agents`, `skills`, `memory`, `links`, each with an optional filter query.
+  `/import` reads Claude Code (`~/.claude/projects/*/*.jsonl`, `CLAUDE_CONFIG_DIR`) and
+  Codex CLI (`~/.codex/sessions/**/rollout-*.jsonl`, `CODEX_HOME`) logs natively in
+  `src/import.rs`; listing and preview are dry-run and `--apply` is the only write path,
+  inserting the session and turns into the profile's `state.db` with
+  `origin_json.imported_from` provenance and re-import detection.
+  `/cron` manages routines natively in `src/cron.rs`: it reads and writes the profile's
+  `cron/jobs.json` (atomic tmp+rename, 0600, unknown fields preserved) and reads run
+  history from `cron/executions.db` with `rusqlite` — no child process, no gateway.
+  `list`, `show` and `history` are read-only; `create`, `edit`, `pause`, `resume`,
+  `trigger` and `remove` are dry-run unless `--apply` (the only write path). Schedules
+  are parsed and next-run is computed in the host's local zone.
+  `/inbox` shows cron delivery to the inbox natively in `src/inbox.rs`: it reads the
+  profile's `state.db` with `rusqlite` for live sessions whose `model_config` carries
+  the `cron_inbox` marker (the row the scheduler files on a `deliver=inbox` run),
+  newest delivery first, unread from the same `last_read_at` watermark every client
+  shares; `list`/`show` are read-only and `read`/`unread`/`read-all` are dry-run
+  unless `--apply` (the only write path).
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

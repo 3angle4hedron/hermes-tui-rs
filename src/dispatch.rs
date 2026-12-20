@@ -11,8 +11,14 @@
 //! `/exit`, `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`,
 //! `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`,
 //! `/approve [once|session|always|deny|<answer>]`,
-//! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`, a plain
-//! message, or an unknown command. Executing the action stays in `app.rs`.
+//! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`,
+//! `/sessions [verb] [args]`, `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
+//! `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
+//! `/starmap [all|agents|skills|memory|links] [query]`,
+//! `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
+//! `/cron [verb] [args]`,
+//! `/inbox [verb] [args]`,
+//! a plain message, or an unknown command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -66,6 +72,18 @@ pub enum CommandAction {
     ErrorsUsage,
     /// `/sessions [verb] [args]`: saved-session management.
     Sessions(String),
+    /// `/usage [verb] [args]`: command center — overview, pause/resume, analytics, insights.
+    Usage(String),
+    /// `/spend [verb] [args]`: spend report — totals, breakdowns, savings, burn, budget.
+    Spend(String),
+    /// `/starmap [view] [query]`: skills/memory/agents graph.
+    Starmap(String),
+    /// `/import [verb] [args]`: session import from Claude Code / Codex.
+    Import(String),
+    /// `/cron [verb] [args]`: routines — CRUD, pause/resume, trigger, history.
+    Cron(String),
+    /// `/inbox [verb] [args]`: cron delivery to the inbox.
+    Inbox(String),
     /// Any other `/...` command.
     Unknown(String),
 }
@@ -159,6 +177,12 @@ fn parse_command(text: &str) -> CommandAction {
             }
         }
         "/sessions" => CommandAction::Sessions(arg.to_string()),
+        "/usage" => CommandAction::Usage(arg.to_string()),
+        "/spend" => CommandAction::Spend(arg.to_string()),
+        "/starmap" => CommandAction::Starmap(arg.to_string()),
+        "/import" => CommandAction::Import(arg.to_string()),
+        "/cron" => CommandAction::Cron(arg.to_string()),
+        "/inbox" => CommandAction::Inbox(arg.to_string()),
         _ => CommandAction::Unknown(cmd.to_string()),
     }
 }
@@ -320,6 +344,36 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push_str(&hex_encode(t));
                 out.push('\n');
             }
+            CommandAction::Usage(t) => {
+                out.push_str("CMD USAGE ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
+            CommandAction::Spend(t) => {
+                out.push_str("CMD SPEND ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
+            CommandAction::Starmap(t) => {
+                out.push_str("CMD STARMAP ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
+            CommandAction::Import(t) => {
+                out.push_str("CMD IMPORT ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
+            CommandAction::Cron(t) => {
+                out.push_str("CMD CRON ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
+            CommandAction::Inbox(t) => {
+                out.push_str("CMD INBOX ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Unknown(t) => {
                 out.push_str("CMD UNKNOWN ");
                 out.push_str(&hex_encode(t));
@@ -386,6 +440,18 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         CommandAction::ErrorsUsage
     } else if let Some(rest) = line.strip_prefix("CMD SESSIONS ") {
         hex_action(rest, CommandAction::Sessions)?
+    } else if let Some(rest) = line.strip_prefix("CMD USAGE ") {
+        hex_action(rest, CommandAction::Usage)?
+    } else if let Some(rest) = line.strip_prefix("CMD SPEND ") {
+        hex_action(rest, CommandAction::Spend)?
+    } else if let Some(rest) = line.strip_prefix("CMD STARMAP ") {
+        hex_action(rest, CommandAction::Starmap)?
+    } else if let Some(rest) = line.strip_prefix("CMD IMPORT ") {
+        hex_action(rest, CommandAction::Import)?
+    } else if let Some(rest) = line.strip_prefix("CMD CRON ") {
+        hex_action(rest, CommandAction::Cron)?
+    } else if let Some(rest) = line.strip_prefix("CMD INBOX ") {
+        hex_action(rest, CommandAction::Inbox)?
     } else if let Some(rest) = line.strip_prefix("CMD UNKNOWN ") {
         hex_action(rest, CommandAction::Unknown)?
     } else {
@@ -567,6 +633,48 @@ mod tests {
             twin_decide(false, false, "/sessions"),
             SubmitAction::Command(CommandAction::Sessions(String::new()))
         );
+        assert_eq!(
+            twin_decide(false, false, "/usage pause deploy freeze"),
+            SubmitAction::Command(CommandAction::Usage("pause deploy freeze".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/usage"), SubmitAction::Command(CommandAction::Usage(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/spend savings 30d"),
+            SubmitAction::Command(CommandAction::Spend("savings 30d".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/spend"), SubmitAction::Command(CommandAction::Spend(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/starmap skills rust"),
+            SubmitAction::Command(CommandAction::Starmap("skills rust".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/starmap"), SubmitAction::Command(CommandAction::Starmap(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/import list claude 5"),
+            SubmitAction::Command(CommandAction::Import("list claude 5".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/import --apply 2"),
+            SubmitAction::Command(CommandAction::Import("--apply 2".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/import"), SubmitAction::Command(CommandAction::Import(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/cron list --all"),
+            SubmitAction::Command(CommandAction::Cron("list --all".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/cron pause abc123 --apply"),
+            SubmitAction::Command(CommandAction::Cron("pause abc123 --apply".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/cron"), SubmitAction::Command(CommandAction::Cron(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/inbox list 5"),
+            SubmitAction::Command(CommandAction::Inbox("list 5".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/inbox read 1 --apply"),
+            SubmitAction::Command(CommandAction::Inbox("read 1 --apply".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/inbox"), SubmitAction::Command(CommandAction::Inbox(String::new())));
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -586,6 +694,18 @@ mod tests {
             SubmitAction::Command(CommandAction::Reasoning("off".to_string())),
             SubmitAction::Command(CommandAction::Sessions("branch feature".to_string())),
             SubmitAction::Command(CommandAction::Sessions(String::new())),
+            SubmitAction::Command(CommandAction::Usage("analytics 7".to_string())),
+            SubmitAction::Command(CommandAction::Usage(String::new())),
+            SubmitAction::Command(CommandAction::Spend("report 30d by provider".to_string())),
+            SubmitAction::Command(CommandAction::Spend(String::new())),
+            SubmitAction::Command(CommandAction::Starmap("links parity".to_string())),
+            SubmitAction::Command(CommandAction::Starmap(String::new())),
+            SubmitAction::Command(CommandAction::Import("list claude 5".to_string())),
+            SubmitAction::Command(CommandAction::Import(String::new())),
+            SubmitAction::Command(CommandAction::Cron("list --all".to_string())),
+            SubmitAction::Command(CommandAction::Cron(String::new())),
+            SubmitAction::Command(CommandAction::Inbox("list 5".to_string())),
+            SubmitAction::Command(CommandAction::Inbox(String::new())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);

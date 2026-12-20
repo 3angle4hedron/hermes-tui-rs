@@ -12,17 +12,23 @@
 
 pub mod app;
 pub mod cli;
+pub mod cron;
 pub mod dispatch;
 pub mod engine;
 pub mod event;
+pub mod import;
+pub mod inbox;
 pub mod markdown;
 pub mod mentions;
 pub mod mode;
 pub mod sessions;
+pub mod spend;
 pub mod stack;
+pub mod starmap;
 pub mod style;
 pub mod theme;
 pub mod ui;
+pub mod usage;
 
 /// Crate version, from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

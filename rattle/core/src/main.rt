@@ -10,7 +10,14 @@
 // `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`, `/stack`,
 // `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`,
 // `/approve [choice|answer]`, `/reasoning [on|off]`,
-// `/errors [status|jobs|fix <id>|report <id>]`, or a plain message. Executing the
+// `/errors [status|jobs|fix <id>|report <id>]`, `/sessions [verb] [args]`,
+// `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
+// `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
+// `/starmap [all|agents|skills|memory|links] [query]`,
+// `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
+// `/cron [verb] [args]`,
+// `/inbox [verb] [args]`,
+// or a plain message. Executing the
 // action (block updates, engine spawn, profile listing, errfix calls, screen) stays
 // in Rust.
 
@@ -255,6 +262,12 @@ enum Action {
     ErrorsReport(String),
     ErrorsUsage,
     Sessions(String),
+    Usage(String),
+    Spend(String),
+    Starmap(String),
+    Import(String),
+    Cron(String),
+    Inbox(String),
     Unknown(String),
 }
 
@@ -335,6 +348,24 @@ fn parse_command(text: &str) -> Action {
     }
     if cmd_s == "/sessions" {
         return Action::Sessions(String::from(arg_s));
+    }
+    if cmd_s == "/usage" {
+        return Action::Usage(String::from(arg_s));
+    }
+    if cmd_s == "/spend" {
+        return Action::Spend(String::from(arg_s));
+    }
+    if cmd_s == "/starmap" {
+        return Action::Starmap(String::from(arg_s));
+    }
+    if cmd_s == "/import" {
+        return Action::Import(String::from(arg_s));
+    }
+    if cmd_s == "/cron" {
+        return Action::Cron(String::from(arg_s));
+    }
+    if cmd_s == "/inbox" {
+        return Action::Inbox(String::from(arg_s));
     }
     Action::Unknown(cmd)
 }
@@ -427,6 +458,36 @@ fn encode(action: &Action) -> String {
         Action::ErrorsUsage => s.push_str("CMD ERRORS_USAGE\n"),
         Action::Sessions(t) => {
             s.push_str("CMD SESSIONS ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Usage(t) => {
+            s.push_str("CMD USAGE ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Spend(t) => {
+            s.push_str("CMD SPEND ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Starmap(t) => {
+            s.push_str("CMD STARMAP ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Import(t) => {
+            s.push_str("CMD IMPORT ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Cron(t) => {
+            s.push_str("CMD CRON ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Inbox(t) => {
+            s.push_str("CMD INBOX ");
             s.push_str(&hex(t.as_str()));
             s.push('\n');
         }

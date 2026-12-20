@@ -147,6 +147,38 @@ says the turn is still running. Submit after the turn finishes.
 | `/style <name>` | set the session writing style; each turn carries the matching style directive |
 | `/style custom <text>` | set a custom writing style from your own description |
 | `/style -` | reset the writing style to balanced |
+| `/usage` or `/usage overview` | command center: live session, pause state, stored usage totals (30 days) |
+| `/usage analytics [days]` | token, cost, model and per-day totals from the profile's `state.db` (default 30 days) |
+| `/usage insights [days]` | derived highlights: busiest day, top model, pace, average session, cache hit share, costliest session |
+| `/usage pause [reason]` | engage the global emergency stop (`$HERMES_HOME/ESTOP`), like `hermes pause` |
+| `/usage resume` | lift the emergency stop and remove the sentinel |
+| `/spend [<window>] [by <dim>]` | spend report from the `spend` CLI (`--json`, formatted in the TUI): totals, by model/provider/profile/session, savings, burn, budget (default window `7d`; dims `model\|provider\|profile\|session\|day\|source`) |
+| `/spend savings [<window>]` | the savings section only: tokens saved, prompt avoided, est $, per-source rows |
+| `/spend scan` | run `spend scan --json --offline` to refresh the spend store, then show the report |
+| `/spend report [<window>] [by <dim>]` | same as `/spend [<window>] [by <dim>]` |
+| `/starmap [all] [query]` | skills/memory/agents graph: totals, ASCII ring map (agents/skills/memory nodes, links), category clusters; optional filter |
+| `/starmap agents [query]` | profiles as agents with model, description, owned skill and memory counts |
+| `/starmap skills [query]` | skills grouped by category (8 shown per category unless filtered) |
+| `/starmap memory [query]` | memory notes from `memories/MEMORY.md` and `USER.md` entries |
+| `/starmap links [query]` | edges: agent→skill, agent→memory, `related_skills`, lexical skill↔memory |
+| `/import` / `/import list [claude\|codex] [limit]` | list foreign sessions newest first from `~/.claude/projects/*/*.jsonl` (`CLAUDE_CONFIG_DIR`) and `~/.codex/sessions/**/rollout-*.jsonl` (`CODEX_HOME`) |
+| `/import <n>` / `/import preview <n>` | dry-run preview of the n-th foreign session: title, path, cwd, turns, state, messages |
+| `/import --apply <n>` | import that foreign session into the profile's `state.db` (the only write path) and print the new session id |
+| `/import --apply <claude\|codex> <path>` | import an explicit foreign log path (source inferred when omitted) |
+| `/cron` / `/cron list [--all]` | list the profile's cron jobs (`$HERMES_HOME/cron/jobs.json`, or `profiles/<name>/cron/jobs.json`): state, id, name, schedule, next run, last status; `--all` includes paused/finished |
+| `/cron show <id>` | one job's details: schedule, next run, paused state/reason, deliver, repeat, last run/status/error, prompt excerpt (id, unique prefix or name) |
+| `/cron create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]` | dry-run by default; quote a cron expression (`"0 9 * * *"`), or use `30m`, `every 2h`, `in 30m`, an ISO timestamp; `--apply` writes the job |
+| `/cron edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]` | change a job (dry-run unless `--apply`) |
+| `/cron pause <id> [--reason R] [--apply]` | pause a job (`enabled=false`, `state=paused`, `paused_at`/`paused_reason`); `--apply` writes |
+| `/cron resume <id> [--apply]` | resume a paused job and recompute `next_run_at`; `--apply` writes |
+| `/cron trigger <id> [--apply]` | fire on the next scheduler tick (`next_run_at`/`manual_run_at` = now); `--apply` writes |
+| `/cron remove <id> [--apply]` | remove the job from `jobs.json`; `--apply` writes |
+| `/cron history [id] [limit]` | run history from `cron/executions.db` (read-only): claimed/finished time, status, error excerpt (default 20, max 200) |
+| `/inbox` / `/inbox list [limit]` | the profile's inbox: cron runs filed with `deliver=inbox` (the `cron_inbox` marker on the session in `state.db`), newest delivery first, unread marker, job name, age and preview (default 20, max 200) |
+| `/inbox show <n\|id>` | one item's details: session id, job, delivered age, read/unread, running/finished, preview, and the `/sessions resume <id>` line that continues it |
+| `/inbox read <n\|id> [--apply]` | mark an item read (dry-run unless `--apply`); writes the session's `last_read_at` watermark |
+| `/inbox unread <n\|id> [--apply]` | mark an item unread (dry-run unless `--apply`) |
+| `/inbox read-all [--apply]` | mark every unread item read (dry-run unless `--apply`) |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

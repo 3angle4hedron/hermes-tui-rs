@@ -129,7 +129,13 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
   Every check runs on a worker thread with a hard timeout, so a dead hub never stalls the UI.
 - **Three themes** — `midnight` (default), `ember`, `paper`.
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
-  `/resume <id|latest>`, `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`.
+  `/resume <id|latest>`, `/sessions [verb]`, `/usage [verb]` (command center),
+  `/spend [verb]` (spend report), `/starmap [view] [query]` (skills/memory/agents graph),
+  `/import [verb]` (session import from Claude Code / Codex),
+  `/cron [verb]` (routines: CRUD, pause/resume, trigger, history),
+  `/inbox [verb]` (cron delivery to the inbox),
+  `/stack`, `/mode [chat|plan|build|auto]`,
+  `/style [<name>|custom <text>|-]`.
 
 ## Stack
 
@@ -230,6 +236,12 @@ the whole UI with no network.
 | `/style [concise\|balanced\|creative\|formal\|technical\|academic\|playful\|persuasive\|custom <text>\|-]` | show or set the session writing style; the matching directive rides each turn (`-` resets to balanced, `custom` takes free text) |
 | `/approve [once\|session\|always\|deny\|<answer>]` | list a pending approval/clarify card, or answer it and send the decision back on the session |
 | `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |
+| `/usage [overview\|analytics [days]\|insights [days]\|pause [reason]\|resume]` | command center: live session + pause state + stored usage overview, pause/resume via the ESTOP sentinel, token/cost/model/day analytics and derived insights from `state.db` |
+| `/spend [<window>\|savings [<window>]\|report [<window>] [by <dim>]\|scan]` | spend report from the `spend` CLI (token-spend-rs, fixed argv): totals, breakdowns by model/provider/profile/session, savings, burn and budget |
+| `/starmap [all\|agents\|skills\|memory\|links] [query]` | skills/memory/agents graph scanned from the local tree: totals, ASCII ring map, clusters, and per-view listings with a filter |
+| `/import [list [claude\|codex] [limit]\|preview <n>\|<n>\|--apply <n>\|--apply <claude\|codex> <path>]` | session import from Claude Code (`~/.claude/projects`) and Codex CLI (`~/.codex/sessions`): list newest first, dry-run preview, then `--apply` writes the session and its turns into the profile's `state.db` with `origin_json.imported_from` provenance (re-imports return the existing id) |
+| `/cron [list [--all]\|show <id>\|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]\|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]\|pause <id> [--reason R] [--apply]\|resume <id> [--apply]\|trigger <id> [--apply]\|remove <id> [--apply]\|history [id] [limit]]` | routines: list/show the profile's `cron/jobs.json`, create/edit/pause/resume/trigger/remove jobs (dry-run unless `--apply`), and read run history from `cron/executions.db`; native in `src/cron.rs`, no gateway |
+| `/inbox [list [limit]\|show <n\|id>\|read <n\|id> [--apply]\|unread <n\|id> [--apply]\|read-all [--apply]]` | cron delivery to the inbox: runs filed with `--deliver inbox` (`cron_inbox` marker on the profile's `state.db` session), newest first, unread watermark shared with every client; read/unread are dry-run unless `--apply`; native in `src/inbox.rs`, no gateway |
 
 CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).

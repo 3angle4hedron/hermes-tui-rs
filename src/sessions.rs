@@ -295,7 +295,7 @@ pub fn state_db_path(home: &Path, profile: &str) -> PathBuf {
     if profile == "default" { root.join("state.db") } else { root.join("profiles").join(profile).join("state.db") }
 }
 
-fn open_db(path: &Path, read_only: bool) -> Result<Connection, String> {
+pub(crate) fn open_db(path: &Path, read_only: bool) -> Result<Connection, String> {
     if !path.is_file() {
         return Err(format!("no session store at {}", path.display()));
     }
@@ -464,11 +464,11 @@ fn next_title(conn: &Connection, base_title: &str) -> Result<String, String> {
     Ok(format!("{base} #{}", max + 1))
 }
 
-fn now_secs() -> f64 {
+pub(crate) fn now_secs() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
-fn new_session_id() -> String {
+pub(crate) fn new_session_id() -> String {
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
     let (y, mo, d, h, mi, s) = civil_utc(secs);
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) as u64;

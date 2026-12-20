@@ -24,7 +24,11 @@ with no argument, clears on `-`, else sets the trimmed argument. `/resume`
 prints usage with no argument, else sets it. `/stack` toggles. `/errors` splits
 the trimmed argument on whitespace: no token lists, `status` or `jobs` reports
 jobs, `fix <id>` fixes, `report <id>` reports, anything else is usage. `/sessions`
-keeps its trimmed argument verbatim (the app parses the verb and arguments).
+keeps its trimmed argument verbatim (the app parses the verb and arguments). `/usage`
+does the same for the command center (`overview`, `analytics`, `insights`, `pause`,
+`resume`); `/spend`, `/starmap`, `/import`, `/cron` and `/inbox` do the same for the spend report, the
+skills/memory/agents graph, the Claude Code / Codex session importer, the routines manager and the
+cron-delivery inbox.
 Any other verb is an unknown command. Neither execution (block updates, engine spawn,
 profile listing, errfix calls, screen) nor the busy notice text is part of the
 wire.
@@ -38,7 +42,8 @@ Response, `OK` plus one decision line + LF:
     CMD HELP | QUIT | CLEAR | PROFILE_LIST | MODEL_SHOW | MODEL_CLEAR | RESUME_USAGE
         | STACK_TOGGLE | ERRORS_LIST | ERRORS_JOBS | ERRORS_USAGE
     CMD PROFILE_SWITCH <hex> | MODEL_SET <hex> | RESUME_SET <hex>
-        | ERRORS_FIX <hex> | ERRORS_REPORT <hex> | SESSIONS <hex> | UNKNOWN <hex>
+        | ERRORS_FIX <hex> | ERRORS_REPORT <hex> | SESSIONS <hex> | USAGE <hex> | SPEND <hex>
+        | STARMAP <hex> | IMPORT <hex> | CRON <hex> | INBOX <hex> | UNKNOWN <hex>
 
 Hex is lowercase `[0-9a-f]` pairs; decoded bytes must be UTF-8.
 

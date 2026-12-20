@@ -5,6 +5,66 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Inbox (`/inbox`).** `/inbox [list [limit]|show <n|id>|read <n|id> [--apply]|unread <n|id> [--apply]|read-all [--apply]]`
+  shows cron delivery to the inbox natively in `src/inbox.rs`: it reads the profile's
+  `state.db` with `rusqlite` for live sessions whose `model_config` carries the `cron_inbox`
+  marker (filed by a `deliver=inbox` cron run), newest delivery first, skipping compressed
+  roots, with unread from the shared `last_read_at` watermark (NULL = read, 0 = unread,
+  activity postdates the watermark). `list`/`show` are read-only; `read`, `unread` and
+  `read-all` are dry-run unless `--apply` (the only write path). In `COMMAND_HELP`,
+  dispatch (Rust twin and Rattle core), WIRE, conformance vectors, differential sweep and
+  a PTY test.
+
+- **Routines / cron (`/cron`).** `/cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]`
+  manages the profile's cron routines natively in `src/cron.rs`: reads and writes the same
+  `cron/jobs.json` the Hermes scheduler ticks (atomic tmp+rename, 0600, unknown fields
+  preserved) and reads run history from `cron/executions.db` with `rusqlite` — no child
+  process, no Python gateway. Schedules: cron expressions (quoted, 5 fields), `30m` /
+  `every 2h`, `in 30m`, ISO timestamps; next-run is computed in the host's local zone.
+  `list`, `show` and `history` are read-only; every write verb is dry-run unless `--apply`.
+  `trigger` sets `next_run_at`/`manual_run_at` to now so the next scheduler tick fires.
+  In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance vectors and
+  differential sweep; PTY test drives list, create, show, pause, resume, trigger, remove and
+  history.
+
+- **Session import (`/import`).** `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`
+  imports sessions from Claude Code and Codex CLI natively in `src/import.rs`: discovery under
+  `~/.claude/projects/*/*.jsonl` (`CLAUDE_CONFIG_DIR`) and `~/.codex/sessions/**/rollout-*.jsonl`
+  (`CODEX_HOME`), JSONL parsing (Claude summaries/user/assistant blocks with tool_use, image and
+  wrapper-tag handling; Codex session_meta and response_item messages/tool calls), consecutive
+  same-role merge with a leading-user stub for strict alternation. Listing and preview are
+  dry-run; `--apply` is the only write path, inserting the session and turns into the profile's
+  `state.db` with `origin_json.imported_from` provenance, unique-title suffixing and
+  re-import detection. In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance
+  vectors and differential sweep; PTY test drives list, preview, apply, re-apply and bad index.
+- **Starmap (`/starmap`).** `/starmap [all|agents|skills|memory|links] [query]` builds the
+  skills/memory/agents graph natively from the local Hermes tree in `src/starmap.rs`:
+  profiles as agents (model + description from `config.yaml` / `profile.yaml`), skills from
+  `~/.agents/skills` and profile `skills/` directories (frontmatter `name`, `description`,
+  `category`, `related_skills`), and memory notes from `memories/MEMORY.md` and `USER.md`
+  entries. Edges: agent→skill ownership, agent→memory ownership, declared `related_skills`
+  and lexical skill↔memory links. `all` draws a deterministic ASCII ring map (capped, with
+  totals and category clusters); `agents`, `skills`, `memory` and `links` list their slice
+  with an optional case-insensitive filter. In `COMMAND_HELP`, dispatch (Rust twin and
+  Rattle core), conformance vectors and differential sweep; PTY test drives every view.
+- **Spend report (`/spend`).** `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`
+  runs the Rust `spend` CLI (token-spend-rs) with a fixed argv (`spend report --since
+  <window> --json`, `spend scan --json --offline`) and formats the report natively in
+  `src/spend.rs`: totals (tokens, cost, cost basis, cache hit, cost/request), breakdowns by
+  model, provider, profile and session (plus day/source when asked), savings (window, prompt
+  avoided, est $, per-source rows with no-ledger markers), burn rate (today, 7-day average,
+  month-to-date, projected month), budget caps/status/alerts and subscriptions. `SPEND_BIN`
+  overrides the binary, `~/.local/bin/spend` is the fallback, exit 3 (budget breach) still
+  prints the report. In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance
+  vectors and differential sweep; PTY test drives every verb.
+- **Command center (`/usage`).** `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`
+  shows the live session next to the pause state and stored usage totals; `pause` writes the same
+  ESTOP sentinel as `hermes pause` (`$HERMES_HOME/ESTOP` with `{"reason", "engaged_at"}`) and
+  `resume` lifts it; `analytics` and `insights` aggregate the profile's `state.db` directly with
+  `rusqlite` (sessions, messages, tool calls, input/output/reasoning/cache tokens, estimated cost,
+  per-model and per-day breakdowns, busiest day, top model, pace, cache hit share, costliest
+  session). In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance vectors and
+  differential sweep; PTY test drives every verb.
 - **Writing style picker (`/style`).** `/style [concise|balanced|creative|formal|technical|academic|playful|persuasive|custom <text>|-]`
   shows or sets the session writing style (default balanced), shown in the header and status bar
   when non-default. Each turn carries the matching style directive; `custom` takes free text and

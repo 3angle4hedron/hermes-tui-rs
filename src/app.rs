@@ -10,15 +10,21 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 
+use crate::cron;
 use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
+use crate::import;
+use crate::inbox;
 use crate::mentions::{self, MentionLimits};
 use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
+use crate::spend;
 use crate::stack::StackState;
+use crate::starmap;
 use crate::style::{WRITING_STYLES, WritingStyle};
 use crate::theme::Theme;
+use crate::usage;
 
 /// In-chat command help, shown by `/help`.
 pub const COMMAND_HELP: &str = "\
@@ -37,6 +43,17 @@ pub const COMMAND_HELP: &str = "\
 /errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
 /sessions [list|search <q>|resume <id|latest>|rename <id> <title>|delete <id>|branch [name]|undo [N]|export <id> [fmt] [out]]
                    saved sessions: list, search, resume, rename, delete, branch, undo, export
+/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]
+                   command center: overview, pause/resume, usage analytics, insights
+/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]
+                   spend report: totals, by model/provider/profile/session, savings, burn, budget
+/starmap [all|agents|skills|memory|links] [query]
+                   skills/memory/agents graph: totals, ASCII map, clusters, links
+/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]
+                   import sessions from Claude Code / Codex (dry-run preview; --apply writes)
+/cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]
+                   routines/cron: CRUD, pause/resume, trigger, run history (dry-run; --apply writes)
+/inbox [list [limit]|show <n|id>|read <n|id>|unread <n|id>|read-all] [--apply]  cron inbox (dry-run; --apply writes)
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -904,6 +921,12 @@ impl App {
                 self.show_errors_result(result);
             }
             CommandAction::Sessions(arg) => self.sessions_command(&arg),
+            CommandAction::Usage(arg) => self.usage_command(&arg),
+            CommandAction::Spend(arg) => self.spend_command(&arg),
+            CommandAction::Starmap(arg) => self.starmap_command(&arg),
+            CommandAction::Import(arg) => self.import_command(&arg),
+            CommandAction::Cron(arg) => self.cron_command(&arg),
+            CommandAction::Inbox(arg) => self.inbox_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
@@ -1023,6 +1046,137 @@ impl App {
                 Ok(None) => self.blocks.push(Block::Error(sessions::USAGE.to_string())),
                 Err(e) => self.blocks.push(Block::Error(e)),
             },
+        }
+    }
+
+    /// `/usage`: command center — overview, pause/resume, analytics, insights.
+    fn usage_command(&mut self, arg: &str) {
+        let action = match usage::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        let result = match &action {
+            usage::Action::Pause { reason } => usage::engage(&self.home, reason.as_deref()),
+            usage::Action::Resume => usage::disengage(&self.home),
+            usage::Action::Analytics { days } => usage::analytics(&self.home, &self.profile, *days),
+            usage::Action::Insights { days } => usage::insights(&self.home, &self.profile, *days),
+            usage::Action::Overview => {
+                let live = usage::Live {
+                    session: self.session_id.as_deref().or(self.resume_target.as_deref()),
+                    model: &self.model_label,
+                    mode: self.mode.as_str(),
+                    style: self.style.as_str(),
+                    running: self.running,
+                    turns: self.turns,
+                    input_tokens: self.tokens.input,
+                    output_tokens: self.tokens.output,
+                    total_tokens: self.tokens.total,
+                    cost_usd: self.cost_usd,
+                    elapsed: self.elapsed,
+                };
+                usage::overview(&self.home, &self.profile, &live, usage::DEFAULT_DAYS)
+            }
+        };
+        match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/spend`: spend report — totals, breakdowns, savings, burn, budget.
+    fn spend_command(&mut self, arg: &str) {
+        let action = match spend::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        let result = match &action {
+            spend::Action::Report { since, by } => spend::report(&self.home, since, *by),
+            spend::Action::Savings { since } => spend::savings(&self.home, since),
+            spend::Action::Scan => spend::scan(&self.home),
+        };
+        match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/starmap`: skills/memory/agents graph from the local Hermes tree.
+    fn starmap_command(&mut self, arg: &str) {
+        let action = match starmap::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match starmap::render(&self.home, action.view, action.query.as_deref()) {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/import`: session import from Claude Code / Codex (dry-run preview; `--apply` writes).
+    fn import_command(&mut self, arg: &str) {
+        let action = match import::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        let result = match action {
+            import::Action::List { source, limit } => import::list(&self.home, source, limit),
+            import::Action::Preview { target } => import::preview(&self.home, &self.profile, &target),
+            import::Action::Import { target } => import::apply(&self.home, &self.profile, &target).map(|out| {
+                if out.already {
+                    format!("already imported as {} · {}", out.id, out.title)
+                } else {
+                    format!(
+                        "imported {} message(s) as {} · {} · continue with /sessions resume {}",
+                        out.messages, out.id, out.title, out.id
+                    )
+                }
+            }),
+        };
+        match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/cron`: routines — CRUD, pause/resume, trigger, run history.
+    fn cron_command(&mut self, arg: &str) {
+        let action = match cron::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match cron::run(&self.home, &self.profile, &action) {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/inbox`: cron delivery to the inbox.
+    fn inbox_command(&mut self, arg: &str) {
+        let action = match inbox::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match inbox::run(&self.home, &self.profile, &action) {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
         }
     }
 
@@ -2194,6 +2348,87 @@ mod tests {
     }
 
     #[test]
+    fn usage_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/usage"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("usagecmd");
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let db = sessions::state_db_path(&home, "default");
+        fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, source TEXT, model TEXT, started_at REAL NOT NULL, title TEXT,
+                last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+                input_tokens INTEGER DEFAULT 0, output_tokens INTEGER DEFAULT 0,
+                cache_read_tokens INTEGER DEFAULT 0, cache_write_tokens INTEGER DEFAULT 0,
+                reasoning_tokens INTEGER DEFAULT 0, estimated_cost_usd REAL, actual_cost_usd REAL,
+                hidden INTEGER DEFAULT 0);
+             INSERT INTO sessions (id, source, model, started_at, title, last_activity_at,
+                message_count, input_tokens, output_tokens, estimated_cost_usd)
+                VALUES ('s1', 'cli', 'model-a', CAST(strftime('%s', 'now') AS REAL), 'chat one',
+                        CAST(strftime('%s', 'now') AS REAL), 3, 1200, 300, 0.05);",
+        )
+        .unwrap();
+        drop(conn);
+
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/usage".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("command center · profile default · ready"), "{t}");
+                assert!(t.contains("pause: off"), "{t}");
+                assert!(t.contains("usage (30d): 1 session(s) · 3 messages · 1,500 tokens"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/usage analytics 7".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("usage analytics · profile default · last 7 days") && t.contains("tokens 1,500")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/usage insights 7".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("top model model-a · 100% of tokens")),
+            "{:?}",
+            app.blocks
+        );
+
+        // pause writes the ESTOP sentinel; the overview reports it; resume removes it.
+        app.input.set_text("/usage pause maintenance".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("pause engaged")), "{:?}", app.blocks);
+        assert!(home.join(".hermes").join("ESTOP").is_file());
+        app.input.set_text("/usage".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("pause: ENGAGED") && t.contains("reason \"maintenance\"")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/usage resume".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("pause lifted")), "{:?}", app.blocks);
+        assert!(!home.join(".hermes").join("ESTOP").exists());
+
+        app.input.set_text("/usage bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /usage verb")),
+            "{:?}",
+            app.blocks
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
     fn errors_command_and_help_are_wired() {
         assert!(COMMAND_HELP.contains("/errors"));
         let home = scratch("errorscmd");
@@ -2227,6 +2462,438 @@ mod tests {
             other => panic!("unexpected {other:?}"),
         }
         unsafe { std::env::remove_var("ERRFIX_BIN") };
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn spend_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/spend"));
+        let home = scratch("spendcmd");
+        let bin = home.join("fake-spend.sh");
+        let report = r#"{"window":{"since":"7d","window_start":"2026-12-13","window_end":"2026-12-20"},
+            "totals":{"records":2,"sessions":2,"requests":10,"messages":20,"total_tokens":1500,
+              "cost_usd":0.25,"metered_usd":0.25,"cost_basis":"2 priced","cache_hit_rate":0.5,
+              "cost_per_request":0.025,"tokens_per_turn":75},
+            "by_model":[{"key":"model-a","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "by_provider":[{"key":"deepseek","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "by_profile":[{"key":"default","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "by_session":[{"key":"s1","requests":10,"total_tokens":1500,"cost_usd":0.25,"share":1.0}],
+            "savings":{"total_window":500,"pct_prompt_avoided":0.05,"usd_saved_window":0.01,
+              "rate_per_million_usd":0.02,"total_today":500,"total_7d":500,"total_30d":500,
+              "total_all_time":500,"sources":[]},
+            "burn":{"today_usd":0.1,"today_tokens":500,"avg7_usd_per_day":0.2,
+              "month_to_date_usd":0.25,"projected_month_usd":6.0},
+            "budget":{"daily_usd":10.0,"monthly_usd":100.0,"warn_pct":80.0,
+              "daily_status":"ok","monthly_status":"ok","alerts":[]}}"#;
+        fs::write(&bin, format!("#!/bin/sh\nprintf '%s' '{}'\n", report.replace('\'', "'\\''"))).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&bin).unwrap().permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&bin, perms).unwrap();
+        }
+        unsafe { std::env::set_var("SPEND_BIN", &bin) };
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/spend".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("spend report · since 7d"), "{t}");
+                assert!(t.contains("totals · 2 records · 2 sessions · 10 requests"), "{t}");
+                assert!(t.contains("by model"), "{t}");
+                assert!(t.contains("by provider"), "{t}");
+                assert!(t.contains("by profile"), "{t}");
+                assert!(t.contains("by session"), "{t}");
+                assert!(t.contains("savings · 500 tokens in window"), "{t}");
+                assert!(t.contains("burn · today $0.1000"), "{t}");
+                assert!(t.contains("budget · daily $10.00 (ok)"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/spend savings 30d".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("spend savings · since 7d")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/spend bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("bad window bogus")),
+            "{:?}",
+            app.blocks
+        );
+        unsafe { std::env::set_var("SPEND_BIN", "/nonexistent/spend-does-not-exist") };
+        app.input.set_text("/spend".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Error(e)) => assert!(e.contains("spend is not installed"), "{e}"),
+            other => panic!("unexpected {other:?}"),
+        }
+        unsafe { std::env::remove_var("SPEND_BIN") };
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn starmap_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/starmap"));
+        let home = scratch("starmapcmd");
+        let _ = fs::remove_dir_all(home.join(".hermes").join("profiles").join("beta"));
+        let hermes = home.join(".hermes");
+        fs::create_dir_all(hermes.join("memories")).unwrap();
+        fs::create_dir_all(hermes.join("profiles").join("alpha").join("memories")).unwrap();
+        fs::create_dir_all(hermes.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
+        fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("rust-skill")).unwrap();
+        fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("other")).unwrap();
+        fs::write(hermes.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
+        fs::write(hermes.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
+        fs::write(
+            hermes.join("memories").join("MEMORY.md"),
+            "rust toolchain lives under ~/.local\n§\nsecond memory note\n",
+        )
+        .unwrap();
+        fs::write(hermes.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n")
+            .unwrap();
+        fs::write(hermes.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n").unwrap();
+        fs::write(
+            hermes.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
+            "alpha remembers rust builds\n",
+        )
+        .unwrap();
+        fs::write(
+            hermes.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
+            "---\nname: alpha-skill\ndescription: Alpha local skill\n---\n# Alpha\n",
+        )
+        .unwrap();
+        fs::write(
+            home.join(".agents").join("skills").join("cat").join("rust-skill").join("SKILL.md"),
+            "---\nname: rust-skill\ndescription: Rust helper\nrelated_skills: [other]\n---\n# Rust\n",
+        )
+        .unwrap();
+        fs::write(
+            home.join(".agents").join("skills").join("cat").join("other").join("SKILL.md"),
+            "---\nname: other\ndescription: Other skill\n---\n# Other\n",
+        )
+        .unwrap();
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/starmap".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("starmap · 2 agents · 3 skills · 3 memory notes"), "{t}");
+                assert!(t.contains("legend · A agent · * skill · m memory · . link"), "{t}");
+                assert!(t.contains("clusters · cat (2)"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap agents".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("agent default · 2 skills · 2 memory · Default profile · model-x via sable"), "{t}");
+                assert!(t.contains("agent alpha · 1 skills · 1 memory · Alpha agent · alpha-model"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap skills rust".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("filter \"rust\" · 3 matching node(s)"), "{t}");
+                assert!(t.contains("skill rust-skill"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap memory".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("memory default · rust toolchain lives under"), "{t}");
+                assert!(t.contains("memory alpha · alpha remembers rust builds"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap links".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("agent → skill default ─ rust-skill"), "{t}");
+                assert!(t.contains("skill ─ skill other ─ rust-skill"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /starmap view bogus")),
+            "{:?}",
+            app.blocks
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn import_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/import"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("importcmd");
+        let saved_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+        let saved_codex = std::env::var_os("CODEX_HOME");
+        // SAFETY: the test holds `ENV_LOCK`, so no other test thread races here.
+        unsafe {
+            std::env::remove_var("CLAUDE_CONFIG_DIR");
+            std::env::remove_var("CODEX_HOME");
+        }
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let db = sessions::state_db_path(&home, "default");
+        fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, source TEXT NOT NULL, model TEXT, model_config TEXT,
+                parent_session_id TEXT, started_at REAL NOT NULL, ended_at REAL, end_reason TEXT,
+                title TEXT, title_source TEXT, last_activity_at REAL, message_count INTEGER DEFAULT 0,
+                tool_call_count INTEGER DEFAULT 0, rewind_count INTEGER DEFAULT 0,
+                archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0,
+                hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+                runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0,
+                last_read_at REAL, profile_name TEXT, cwd TEXT, origin_json TEXT);
+             CREATE TABLE messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+                content TEXT, tool_calls TEXT, tool_call_id TEXT, tool_name TEXT, timestamp REAL NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1, compacted INTEGER NOT NULL DEFAULT 0, display_order INTEGER,
+                display_kind TEXT, display_metadata TEXT, message_uid TEXT);",
+        )
+        .unwrap();
+        drop(conn);
+        let log = home.join(".claude").join("projects").join("proj").join("s1.jsonl");
+        fs::create_dir_all(log.parent().unwrap()).unwrap();
+        fs::write(
+            &log,
+            concat!(
+                "{\"type\":\"summary\",\"summary\":\"Pricing review\"}\n",
+                "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"c1\",\"message\":{\"role\":\"user\",\"content\":\"How should we price it?\"}}\n",
+                "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Start with value.\"}]}}\n",
+            ),
+        )
+        .unwrap();
+
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/import".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Pricing review"), "{t}");
+                assert!(t.contains("Claude Code"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/import 1".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("dry run"), "{t}");
+                assert!(t.contains("How should we price it?"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/import --apply 1".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("imported 2 message(s)"), "{t}");
+                assert!(t.contains("Imported from Claude Code: How should we price it?"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/import --apply 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("already imported")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/import --apply 9".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("no foreign session 9")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/import list bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /import list argument")),
+            "{:?}",
+            app.blocks
+        );
+
+        // SAFETY: the test still holds `ENV_LOCK`.
+        unsafe {
+            match saved_claude {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match saved_codex {
+                Some(v) => std::env::set_var("CODEX_HOME", v),
+                None => std::env::remove_var("CODEX_HOME"),
+            }
+        }
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn cron_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/cron"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("croncmd");
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let mut app = app_with(&home);
+        app.blocks.clear();
+
+        app.input.set_text("/cron".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => assert!(t.contains("Routines — no jobs"), "{t}"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/cron create \"0 9 * * *\" daily digest --name Digest".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => assert!(t.contains("dry run: would create cron job"), "{t}"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/cron create \"0 9 * * *\" daily digest --name Digest --apply".to_string());
+        app.submit();
+        let id = match app.blocks.last() {
+            Some(Block::Info(t)) if t.contains("created cron job") => t.split_whitespace().nth(3).unwrap().to_string(),
+            other => panic!("unexpected {other:?}"),
+        };
+
+        app.input.set_text("/cron list".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Digest"), "{t}");
+                assert!(t.contains("0 9 * * *"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text(format!("/cron pause {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("paused ")), "{:?}", app.blocks);
+
+        app.input.set_text(format!("/cron resume {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("resumed ")), "{:?}", app.blocks);
+
+        app.input.set_text(format!("/cron trigger {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("triggered ")), "{:?}", app.blocks);
+
+        app.input.set_text("/cron history".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => assert!(t.contains("Run history — none yet"), "{t}"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text(format!("/cron remove {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("removed ")), "{:?}", app.blocks);
+
+        app.input.set_text("/cron bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /cron verb bogus")),
+            "{:?}",
+            app.blocks
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn inbox_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/inbox"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("inboxcmd");
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let db = sessions::state_db_path(&home, "default");
+        fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, source TEXT, model TEXT, model_config TEXT, parent_session_id TEXT,
+                started_at REAL NOT NULL, ended_at REAL, end_reason TEXT, title TEXT, title_source TEXT,
+                last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+                rewind_count INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0,
+                pinned INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+                runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0, last_read_at REAL,
+                profile_name TEXT);
+             INSERT INTO sessions (id, source, model_config, started_at, ended_at, last_activity_at, last_read_at)
+             VALUES ('run1', 'cron',
+                     '{\"cron_inbox\":{\"job_id\":\"j1\",\"job_name\":\"Daily Digest\",\"delivered_at\":1700000100.0,\"preview\":\"morning summary\"}}',
+                     1700000000.0, 1700000050.0, 1700000050.0, 1700000040.0);",
+        )
+        .unwrap();
+        drop(conn);
+        let mut app = app_with(&home);
+        app.blocks.clear();
+
+        app.input.set_text("/inbox".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Inbox — 1 item(s) · 1 unread"), "{t}");
+                assert!(t.contains("Daily Digest"), "{t}");
+                assert!(t.contains("morning summary"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/inbox show 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("inbox item run1") && t.contains("unread")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/inbox read 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("dry run: would mark run1")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/inbox read 1 --apply".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("marked run1") && t.contains("read")),
+            "{:?}",
+            app.blocks
+        );
+
+        app.input.set_text("/inbox".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("0 unread")), "{:?}", app.blocks);
+
+        app.input.set_text("/inbox bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /inbox verb bogus")),
+            "{:?}",
+            app.blocks
+        );
         let _ = fs::remove_dir_all(&home);
     }
 }
