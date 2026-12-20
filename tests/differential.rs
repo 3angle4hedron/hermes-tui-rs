@@ -47,6 +47,7 @@ const VERBS: &[&str] = &[
     "/sessions",
     "/usage",
     "/spend",
+    "/starmap",
     "/nope",
     "/",
     "/HELP",

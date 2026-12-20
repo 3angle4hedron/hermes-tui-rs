@@ -14,6 +14,7 @@
 //! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`,
 //! `/sessions [verb] [args]`, `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
 //! `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
+//! `/starmap [all|agents|skills|memory|links] [query]`,
 //! a plain message, or an unknown command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
@@ -72,6 +73,8 @@ pub enum CommandAction {
     Usage(String),
     /// `/spend [verb] [args]`: spend report — totals, breakdowns, savings, burn, budget.
     Spend(String),
+    /// `/starmap [view] [query]`: skills/memory/agents graph.
+    Starmap(String),
     /// Any other `/...` command.
     Unknown(String),
 }
@@ -167,6 +170,7 @@ fn parse_command(text: &str) -> CommandAction {
         "/sessions" => CommandAction::Sessions(arg.to_string()),
         "/usage" => CommandAction::Usage(arg.to_string()),
         "/spend" => CommandAction::Spend(arg.to_string()),
+        "/starmap" => CommandAction::Starmap(arg.to_string()),
         _ => CommandAction::Unknown(cmd.to_string()),
     }
 }
@@ -338,6 +342,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push_str(&hex_encode(t));
                 out.push('\n');
             }
+            CommandAction::Starmap(t) => {
+                out.push_str("CMD STARMAP ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Unknown(t) => {
                 out.push_str("CMD UNKNOWN ");
                 out.push_str(&hex_encode(t));
@@ -408,6 +417,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         hex_action(rest, CommandAction::Usage)?
     } else if let Some(rest) = line.strip_prefix("CMD SPEND ") {
         hex_action(rest, CommandAction::Spend)?
+    } else if let Some(rest) = line.strip_prefix("CMD STARMAP ") {
+        hex_action(rest, CommandAction::Starmap)?
     } else if let Some(rest) = line.strip_prefix("CMD UNKNOWN ") {
         hex_action(rest, CommandAction::Unknown)?
     } else {
@@ -599,6 +610,11 @@ mod tests {
             SubmitAction::Command(CommandAction::Spend("savings 30d".to_string()))
         );
         assert_eq!(twin_decide(false, false, "/spend"), SubmitAction::Command(CommandAction::Spend(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/starmap skills rust"),
+            SubmitAction::Command(CommandAction::Starmap("skills rust".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/starmap"), SubmitAction::Command(CommandAction::Starmap(String::new())));
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -622,6 +638,8 @@ mod tests {
             SubmitAction::Command(CommandAction::Usage(String::new())),
             SubmitAction::Command(CommandAction::Spend("report 30d by provider".to_string())),
             SubmitAction::Command(CommandAction::Spend(String::new())),
+            SubmitAction::Command(CommandAction::Starmap("links parity".to_string())),
+            SubmitAction::Command(CommandAction::Starmap(String::new())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);

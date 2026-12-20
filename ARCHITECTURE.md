@@ -190,6 +190,11 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
   argv (`spend report --since <window> --json`, `spend scan --json --offline`) and formats
   the JSON report natively in `src/spend.rs` (totals, by model/provider/profile/session,
   savings, burn, budget); `SPEND_BIN` overrides the binary, `~/.local/bin/spend` is the
-  fallback, exit 3 (budget breach) still prints the report.
+  fallback, exit 3 (budget breach) still prints the report. `/starmap` builds the
+  skills/memory/agents graph natively from disk in `src/starmap.rs` — profiles under
+  `~/.hermes/profiles/*`, shared skills under `~/.agents/skills`, profile-local skills, and
+  memory notes (`memories/MEMORY.md`, `USER.md`) — with `related_skills`, ownership and
+  lexical skill↔memory edges; no gateway or plugin. Views: `all` (ASCII ring map +
+  clusters), `agents`, `skills`, `memory`, `links`, each with an optional filter query.
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

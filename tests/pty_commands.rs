@@ -572,3 +572,114 @@ fn pty_spend_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pty_starmap_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("starmap");
+    let home = dir.join("home");
+    let hermes = home.join(".hermes");
+    fs::create_dir_all(hermes.join("memories")).unwrap();
+    fs::create_dir_all(hermes.join("profiles").join("alpha").join("memories")).unwrap();
+    fs::create_dir_all(hermes.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
+    fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("rust-skill")).unwrap();
+    fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("other")).unwrap();
+    fs::write(hermes.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
+    fs::write(hermes.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
+    fs::write(
+        hermes.join("memories").join("MEMORY.md"),
+        "rust toolchain lives under ~/.local\n§\nsecond memory note\n",
+    )
+    .unwrap();
+    fs::write(hermes.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n").unwrap();
+    fs::write(hermes.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n").unwrap();
+    fs::write(
+        hermes.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
+        "alpha remembers rust builds\n",
+    )
+    .unwrap();
+    fs::write(
+        hermes.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
+        "---\nname: alpha-skill\ndescription: Alpha local skill\n---\n# Alpha\n",
+    )
+    .unwrap();
+    fs::write(
+        home.join(".agents").join("skills").join("cat").join("rust-skill").join("SKILL.md"),
+        "---\nname: rust-skill\ndescription: Rust helper\nrelated_skills: [other]\n---\n# Rust\n",
+    )
+    .unwrap();
+    fs::write(
+        home.join(".agents").join("skills").join("cat").join("other").join("SKILL.md"),
+        "---\nname: other\ndescription: Other skill\n---\n# Other\n",
+    )
+    .unwrap();
+
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 50 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/starmap", Duration::from_millis(700));
+        send(&mut stdin, "/starmap agents", Duration::from_millis(700));
+        send(&mut stdin, "/starmap skills rust", Duration::from_millis(700));
+        send(&mut stdin, "/starmap memory", Duration::from_millis(700));
+        send(&mut stdin, "/starmap links", Duration::from_millis(700));
+        send(&mut stdin, "/starmap bogus", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(seen.contains("/starmap [all|agents|skills|memory|links] [query]"), "help lists /starmap:\n{seen}");
+    assert!(
+        seen.contains("starmap · 2 agents · 3 skills · 3 memory notes"),
+        "/starmap prints the graph totals:\n{seen}"
+    );
+    assert!(seen.contains("legend · A agent · * skill · m memory · . link"), "map legend:\n{seen}");
+    assert!(seen.contains("clusters · cat (2)"), "clusters:\n{seen}");
+    assert!(
+        seen.contains("agent default · 2 skills · 2 memory · Default profile · model-x via sable"),
+        "/starmap agents lists default:\n{seen}"
+    );
+    assert!(
+        seen.contains("agent alpha · 1 skills · 1 memory · Alpha agent · alpha-model"),
+        "/starmap agents lists alpha:\n{seen}"
+    );
+    assert!(seen.contains("filter \"rust\" · 3 matching node(s)"), "/starmap filter:\n{seen}");
+    assert!(seen.contains("skill rust-skill · Rust helper"), "/starmap skills shows match:\n{seen}");
+    assert!(seen.contains("memory default · rust toolchain lives under"), "/starmap memory:\n{seen}");
+    assert!(seen.contains("memory alpha · alpha remembers rust builds"), "/starmap memory alpha:\n{seen}");
+    assert!(seen.contains("agent → skill default ─ rust-skill"), "/starmap links agent edge:\n{seen}");
+    assert!(seen.contains("skill ─ skill other ─ rust-skill"), "/starmap links related edge:\n{seen}");
+    assert!(seen.contains("unknown /starmap view bogus"), "bad view rejected:\n{seen}");
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -5,6 +5,16 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Starmap (`/starmap`).** `/starmap [all|agents|skills|memory|links] [query]` builds the
+  skills/memory/agents graph natively from the local Hermes tree in `src/starmap.rs`:
+  profiles as agents (model + description from `config.yaml` / `profile.yaml`), skills from
+  `~/.agents/skills` and profile `skills/` directories (frontmatter `name`, `description`,
+  `category`, `related_skills`), and memory notes from `memories/MEMORY.md` and `USER.md`
+  entries. Edges: agent→skill ownership, agent→memory ownership, declared `related_skills`
+  and lexical skill↔memory links. `all` draws a deterministic ASCII ring map (capped, with
+  totals and category clusters); `agents`, `skills`, `memory` and `links` list their slice
+  with an optional case-insensitive filter. In `COMMAND_HELP`, dispatch (Rust twin and
+  Rattle core), conformance vectors and differential sweep; PTY test drives every view.
 - **Spend report (`/spend`).** `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`
   runs the Rust `spend` CLI (token-spend-rs) with a fixed argv (`spend report --since
   <window> --json`, `spend scan --json --offline`) and formats the report natively in

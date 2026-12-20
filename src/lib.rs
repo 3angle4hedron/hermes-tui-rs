@@ -21,6 +21,7 @@ pub mod mode;
 pub mod sessions;
 pub mod spend;
 pub mod stack;
+pub mod starmap;
 pub mod style;
 pub mod theme;
 pub mod ui;

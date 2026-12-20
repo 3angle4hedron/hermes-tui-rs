@@ -18,6 +18,7 @@ use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
 use crate::spend;
 use crate::stack::StackState;
+use crate::starmap;
 use crate::style::{WRITING_STYLES, WritingStyle};
 use crate::theme::Theme;
 use crate::usage;
@@ -43,6 +44,8 @@ pub const COMMAND_HELP: &str = "\
                    command center: overview, pause/resume, usage analytics, insights
 /spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]
                    spend report: totals, by model/provider/profile/session, savings, burn, budget
+/starmap [all|agents|skills|memory|links] [query]
+                   skills/memory/agents graph: totals, ASCII map, clusters, links
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -912,6 +915,7 @@ impl App {
             CommandAction::Sessions(arg) => self.sessions_command(&arg),
             CommandAction::Usage(arg) => self.usage_command(&arg),
             CommandAction::Spend(arg) => self.spend_command(&arg),
+            CommandAction::Starmap(arg) => self.starmap_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
@@ -1086,6 +1090,21 @@ impl App {
             spend::Action::Scan => spend::scan(&self.home),
         };
         match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/starmap`: skills/memory/agents graph from the local Hermes tree.
+    fn starmap_command(&mut self, arg: &str) {
+        let action = match starmap::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match starmap::render(&self.home, action.view, action.query.as_deref()) {
             Ok(text) => self.blocks.push(Block::Info(text)),
             Err(e) => self.blocks.push(Block::Error(e)),
         }
@@ -2445,6 +2464,105 @@ mod tests {
             other => panic!("unexpected {other:?}"),
         }
         unsafe { std::env::remove_var("SPEND_BIN") };
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn starmap_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/starmap"));
+        let home = scratch("starmapcmd");
+        let _ = fs::remove_dir_all(home.join(".hermes").join("profiles").join("beta"));
+        let hermes = home.join(".hermes");
+        fs::create_dir_all(hermes.join("memories")).unwrap();
+        fs::create_dir_all(hermes.join("profiles").join("alpha").join("memories")).unwrap();
+        fs::create_dir_all(hermes.join("profiles").join("alpha").join("skills").join("alpha-skill")).unwrap();
+        fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("rust-skill")).unwrap();
+        fs::create_dir_all(home.join(".agents").join("skills").join("cat").join("other")).unwrap();
+        fs::write(hermes.join("config.yaml"), "model:\n  provider: sable\n  default: model-x\n").unwrap();
+        fs::write(hermes.join("profile.yaml"), "description: 'Default profile'\n").unwrap();
+        fs::write(
+            hermes.join("memories").join("MEMORY.md"),
+            "rust toolchain lives under ~/.local\n§\nsecond memory note\n",
+        )
+        .unwrap();
+        fs::write(hermes.join("profiles").join("alpha").join("config.yaml"), "model:\n  default: alpha-model\n")
+            .unwrap();
+        fs::write(hermes.join("profiles").join("alpha").join("profile.yaml"), "description: 'Alpha agent'\n").unwrap();
+        fs::write(
+            hermes.join("profiles").join("alpha").join("memories").join("MEMORY.md"),
+            "alpha remembers rust builds\n",
+        )
+        .unwrap();
+        fs::write(
+            hermes.join("profiles").join("alpha").join("skills").join("alpha-skill").join("SKILL.md"),
+            "---\nname: alpha-skill\ndescription: Alpha local skill\n---\n# Alpha\n",
+        )
+        .unwrap();
+        fs::write(
+            home.join(".agents").join("skills").join("cat").join("rust-skill").join("SKILL.md"),
+            "---\nname: rust-skill\ndescription: Rust helper\nrelated_skills: [other]\n---\n# Rust\n",
+        )
+        .unwrap();
+        fs::write(
+            home.join(".agents").join("skills").join("cat").join("other").join("SKILL.md"),
+            "---\nname: other\ndescription: Other skill\n---\n# Other\n",
+        )
+        .unwrap();
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/starmap".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("starmap · 2 agents · 3 skills · 3 memory notes"), "{t}");
+                assert!(t.contains("legend · A agent · * skill · m memory · . link"), "{t}");
+                assert!(t.contains("clusters · cat (2)"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap agents".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("agent default · 2 skills · 2 memory · Default profile · model-x via sable"), "{t}");
+                assert!(t.contains("agent alpha · 1 skills · 1 memory · Alpha agent · alpha-model"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap skills rust".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("filter \"rust\" · 3 matching node(s)"), "{t}");
+                assert!(t.contains("skill rust-skill"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap memory".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("memory default · rust toolchain lives under"), "{t}");
+                assert!(t.contains("memory alpha · alpha remembers rust builds"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap links".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("agent → skill default ─ rust-skill"), "{t}");
+                assert!(t.contains("skill ─ skill other ─ rust-skill"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/starmap bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /starmap view bogus")),
+            "{:?}",
+            app.blocks
+        );
         let _ = fs::remove_dir_all(&home);
     }
 }

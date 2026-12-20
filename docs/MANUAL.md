@@ -156,6 +156,11 @@ says the turn is still running. Submit after the turn finishes.
 | `/spend savings [<window>]` | the savings section only: tokens saved, prompt avoided, est $, per-source rows |
 | `/spend scan` | run `spend scan --json --offline` to refresh the spend store, then show the report |
 | `/spend report [<window>] [by <dim>]` | same as `/spend [<window>] [by <dim>]` |
+| `/starmap [all] [query]` | skills/memory/agents graph: totals, ASCII ring map (agents/skills/memory nodes, links), category clusters; optional filter |
+| `/starmap agents [query]` | profiles as agents with model, description, owned skill and memory counts |
+| `/starmap skills [query]` | skills grouped by category (8 shown per category unless filtered) |
+| `/starmap memory [query]` | memory notes from `memories/MEMORY.md` and `USER.md` entries |
+| `/starmap links [query]` | edges: agent→skill, agent→memory, `related_skills`, lexical skill↔memory |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

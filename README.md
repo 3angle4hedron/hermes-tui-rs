@@ -130,7 +130,8 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
 - **Three themes** — `midnight` (default), `ember`, `paper`.
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
   `/resume <id|latest>`, `/sessions [verb]`, `/usage [verb]` (command center),
-  `/spend [verb]` (spend report), `/stack`, `/mode [chat|plan|build|auto]`,
+  `/spend [verb]` (spend report), `/starmap [view] [query]` (skills/memory/agents graph),
+  `/stack`, `/mode [chat|plan|build|auto]`,
   `/style [<name>|custom <text>|-]`.
 
 ## Stack
@@ -234,6 +235,7 @@ the whole UI with no network.
 | `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |
 | `/usage [overview\|analytics [days]\|insights [days]\|pause [reason]\|resume]` | command center: live session + pause state + stored usage overview, pause/resume via the ESTOP sentinel, token/cost/model/day analytics and derived insights from `state.db` |
 | `/spend [<window>\|savings [<window>]\|report [<window>] [by <dim>]\|scan]` | spend report from the `spend` CLI (token-spend-rs, fixed argv): totals, breakdowns by model/provider/profile/session, savings, burn and budget |
+| `/starmap [all\|agents\|skills\|memory\|links] [query]` | skills/memory/agents graph scanned from the local tree: totals, ASCII ring map, clusters, and per-view listings with a filter |
 
 CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).

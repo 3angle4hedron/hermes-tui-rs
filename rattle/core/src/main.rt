@@ -13,6 +13,7 @@
 // `/errors [status|jobs|fix <id>|report <id>]`, `/sessions [verb] [args]`,
 // `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
 // `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
+// `/starmap [all|agents|skills|memory|links] [query]`,
 // or a plain message. Executing the
 // action (block updates, engine spawn, profile listing, errfix calls, screen) stays
 // in Rust.
@@ -260,6 +261,7 @@ enum Action {
     Sessions(String),
     Usage(String),
     Spend(String),
+    Starmap(String),
     Unknown(String),
 }
 
@@ -346,6 +348,9 @@ fn parse_command(text: &str) -> Action {
     }
     if cmd_s == "/spend" {
         return Action::Spend(String::from(arg_s));
+    }
+    if cmd_s == "/starmap" {
+        return Action::Starmap(String::from(arg_s));
     }
     Action::Unknown(cmd)
 }
@@ -448,6 +453,11 @@ fn encode(action: &Action) -> String {
         }
         Action::Spend(t) => {
             s.push_str("CMD SPEND ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Starmap(t) => {
+            s.push_str("CMD STARMAP ");
             s.push_str(&hex(t.as_str()));
             s.push('\n');
         }
