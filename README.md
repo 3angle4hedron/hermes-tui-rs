@@ -225,20 +225,24 @@ the whole UI with no network.
 | `/model [id]` | show/set the `--model` override; `/model -` clears it |
 | `/resume <id\|latest>` | resume that session on the next message |
 | `/stack` | toggle the stack panel; enabling it takes a fresh measurement |
+| `/approve [once\|session\|always\|deny\|<answer>]` | list a pending approval/clarify card, or answer it and send the decision back on the session |
+| `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |
 
 CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).
 
 ## Limits (read this before filing a bug)
 
-- **One-shot engine, no approvals.** Hermes `chat --format stream-json` runs non-interactively; a
-  turn that needs a human exits 3. The TUI reports that in an error card. Live sessions with
-  approval/clarify prompts need the gateway WebSocket path (P1, not built yet). `--yolo` is passed
-  through only if you put it in `HERMES_BIN`-style wrappers; it is not exposed as a flag here.
+- **One-shot engine.** Hermes `chat --format stream-json` runs non-interactively; a turn that
+  needs a human exits 3 and the TUI reports that in an error card. `reasoning`, `approval` and
+  `clarify` stream events are parsed and rendered as cards, and `/approve` answers the pending
+  card by sending the decision back on the session — live in-turn prompts over the gateway
+  WebSocket are still P1. `--yolo` is passed through only if you put it in `HERMES_BIN`-style
+  wrappers; it is not exposed as a flag here.
 - **Cost is usually blank.** `hermes` stream-json `result` has tokens but no price; `cost —` is
   expected. Events that do carry `cost_usd`/`cost` are summed across turns.
-- **No thinking/reasoning view, images, rewind, `/btw`, diff cards, find bar, or mouse selection**
-  in this release. See the roadmap below.
+- **No images, rewind, `/btw`, diff cards, find bar, or mouse selection** in this release. See
+  the roadmap below.
 - **`Shift+Enter`** only arrives as a distinct key on terminals that send modified Enter; `Ctrl+J`
   works everywhere.
 - **Unix only for process-group cleanup.** Windows would fall back to killing the direct child.

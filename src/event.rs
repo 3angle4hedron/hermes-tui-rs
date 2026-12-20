@@ -35,6 +35,34 @@ impl Tokens {
     }
 }
 
+/// An approval request emitted by the child process.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ApprovalRequest {
+    /// Request id used to pair the decision with the prompt.
+    pub id: Option<String>,
+    /// Command or tool call waiting for a decision.
+    pub command: String,
+    /// Human explanation of what is being approved.
+    pub description: String,
+    /// Whether "allow for this session" is offered.
+    pub allow_session: bool,
+    /// Whether "always allow" is offered.
+    pub allow_permanent: bool,
+}
+
+/// A clarify question emitted by the child process.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClarifyRequest {
+    /// Prompt id used to pair the answer with the question.
+    pub id: Option<String>,
+    /// The question text.
+    pub question: String,
+    /// Suggested answers, when the agent offered choices.
+    pub choices: Vec<String>,
+    /// Whether several choices may be picked.
+    pub multi_select: bool,
+}
+
 /// One parsed stream event.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -86,6 +114,12 @@ pub enum Event {
         /// Cost in USD, when the stream reported one.
         cost_usd: Option<f64>,
     },
+    /// `{"type":"reasoning","text":"…"}` thinking delta.
+    Reasoning(String),
+    /// `{"type":"approval",…}` approval request.
+    Approval(ApprovalRequest),
+    /// `{"type":"clarify",…}` question waiting for an answer.
+    Clarify(ClarifyRequest),
     /// A JSON object of a type this front-end does not model.
     Other,
 }
@@ -161,6 +195,77 @@ fn tokens_of(v: &Value) -> Option<Tokens> {
     Some(Tokens { input, output, total, cache_read: get("cache_read"), cache_write: get("cache_write") })
 }
 
+fn id_field(v: &Value) -> Option<String> {
+    ["request_id", "id", "prompt_id", "tool_call_id"].iter().find_map(|k| non_empty(v, k))
+}
+
+fn text_field(v: &Value, keys: &[&str]) -> Option<String> {
+    keys.iter().find_map(|k| str_field(v, k)).filter(|s| !s.is_empty())
+}
+
+fn command_field(v: &Value) -> String {
+    match v.get("command") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(items)) => {
+            items.iter().filter_map(|x| x.as_str().map(str::to_string)).collect::<Vec<_>>().join(" ")
+        }
+        _ => v
+            .get("tool")
+            .and_then(Value::as_str)
+            .or_else(|| v.get("name").and_then(Value::as_str))
+            .unwrap_or("")
+            .to_string(),
+    }
+}
+
+fn string_list(v: &Value, key: &str) -> Vec<String> {
+    let Some(arr) = v.get(key).and_then(Value::as_array) else { return Vec::new() };
+    arr.iter()
+        .filter_map(|x| match x {
+            Value::String(s) => Some(s.clone()),
+            Value::Object(_) => ["label", "value", "text", "title"]
+                .iter()
+                .find_map(|k| x.get(*k).and_then(Value::as_str))
+                .map(str::to_string),
+            _ => None,
+        })
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+fn approval_of(v: &Value) -> ApprovalRequest {
+    ApprovalRequest {
+        id: id_field(v),
+        command: command_field(v),
+        description: text_field(v, &["description", "reason", "message", "detail"]).unwrap_or_default(),
+        allow_session: bool_field(v, "allow_session").unwrap_or(true),
+        allow_permanent: bool_field(v, "allow_permanent").unwrap_or(true),
+    }
+}
+
+fn clarify_of(v: &Value) -> ClarifyRequest {
+    // Either a single question object or a `questions: [{…}]` batch; the
+    // first question is the one a single answer resolves.
+    let first = v.get("questions").and_then(Value::as_array).and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
+    let pick = |key: &str| v.get(key).filter(|x| !x.is_null()).or_else(|| first.get(key));
+    let question = pick("question")
+        .or_else(|| pick("text"))
+        .or_else(|| pick("message"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    // `choices` may live on the envelope or on the nested question object.
+    let choices = {
+        let from_envelope = string_list(v, "choices");
+        if from_envelope.is_empty() { string_list(&first, "choices") } else { from_envelope }
+    };
+    let multi_select = bool_field(v, "multi_select")
+        .or_else(|| bool_field(v, "multiSelect"))
+        .or_else(|| first.get("multi_select").and_then(Value::as_bool))
+        .unwrap_or(false);
+    ClarifyRequest { id: id_field(v), question, choices, multi_select }
+}
+
 /// Parse one stdout line. Returns `None` for blank lines and non-JSON junk.
 pub fn parse_event_line(line: &str) -> Option<Event> {
     let trimmed = line.trim();
@@ -180,6 +285,11 @@ pub fn parse_event_line(line: &str) -> Option<Event> {
             Some(_) => Some(Event::Other),
         },
         "text" => Some(Event::Text(str_field(&v, "text").unwrap_or_default())),
+        "reasoning" | "thinking" => {
+            Some(Event::Reasoning(text_field(&v, &["text", "delta", "thinking", "content"]).unwrap_or_default()))
+        }
+        "approval" | "approval_request" | "approval_required" => Some(Event::Approval(approval_of(&v))),
+        "clarify" | "clarify_request" | "clarify_question" => Some(Event::Clarify(clarify_of(&v))),
         "tool_use" => Some(Event::ToolUse {
             name: str_field(&v, "name").unwrap_or_else(|| "unknown".to_string()),
             id: non_empty(&v, "tool_call_id").or_else(|| non_empty(&v, "id")),
@@ -324,12 +434,80 @@ mod tests {
     }
 
     #[test]
+    fn parses_reasoning_deltas() {
+        assert_eq!(
+            parse_event_line(r#"{"type": "reasoning", "text": "weighing options"}"#),
+            Some(Event::Reasoning("weighing options".to_string()))
+        );
+        assert_eq!(
+            parse_event_line(r#"{"type": "thinking", "delta": "step 2"}"#),
+            Some(Event::Reasoning("step 2".to_string()))
+        );
+    }
+
+    #[test]
+    fn parses_approval_request() {
+        let ev = parse_event_line(
+            r#"{"type": "approval", "request_id": "req-7", "command": ["rm", "-rf", "tmp/x"], "description": "delete temp files", "allow_session": true, "allow_permanent": false}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            ev,
+            Event::Approval(ApprovalRequest {
+                id: Some("req-7".to_string()),
+                command: "rm -rf tmp/x".to_string(),
+                description: "delete temp files".to_string(),
+                allow_session: true,
+                allow_permanent: false,
+            })
+        );
+        // Alias event type, string command, defaults for the flags.
+        match parse_event_line(r#"{"type": "approval_required", "id": "r1", "tool": "terminal"}"#).unwrap() {
+            Event::Approval(req) => {
+                assert_eq!(req.id.as_deref(), Some("r1"));
+                assert_eq!(req.command, "terminal");
+                assert!(req.allow_session && req.allow_permanent);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_clarify_single_and_batch() {
+        let ev = parse_event_line(
+            r#"{"type": "clarify", "prompt_id": "q-1", "question": "Which branch?", "choices": ["main", "dev"], "multi_select": false}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            ev,
+            Event::Clarify(ClarifyRequest {
+                id: Some("q-1".to_string()),
+                question: "Which branch?".to_string(),
+                choices: vec!["main".to_string(), "dev".to_string()],
+                multi_select: false,
+            })
+        );
+        match parse_event_line(
+            r#"{"type": "clarify_request", "id": "q-2", "questions": [{"question": "Pick targets", "choices": [{"label": "api"}, {"label": "web"}], "multi_select": true}]}"#,
+        )
+        .unwrap()
+        {
+            Event::Clarify(req) => {
+                assert_eq!(req.question, "Pick targets");
+                assert_eq!(req.choices, vec!["api".to_string(), "web".to_string()]);
+                assert!(req.multi_select);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
     fn tolerance_for_junk_and_unknown_types() {
         assert!(parse_event_line("").is_none());
         assert!(parse_event_line("not json at all").is_none());
         assert!(parse_event_line("[1,2,3]").is_none());
         assert!(parse_event_line(r#"{"no_type": true}"#).is_none());
-        assert_eq!(parse_event_line(r#"{"type": "reasoning", "text": "..."}"#), Some(Event::Other));
+        assert_eq!(parse_event_line(r#"{"type": "ping", "text": "..."}"#), Some(Event::Other));
         assert_eq!(parse_event_line(r#"{"type": "system", "subtype": "other"}"#), Some(Event::Other));
     }
 

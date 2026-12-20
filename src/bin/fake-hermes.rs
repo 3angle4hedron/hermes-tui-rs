@@ -118,6 +118,16 @@ fn run_demo(inv: &Invocation, sid: &str) {
 
     println!("{{\"type\": \"system\", \"subtype\": \"init\", \"model\": \"demo/fake-model\", \"session_id\": \"\"}}");
     eprintln!("Session: {sid}");
+    if inv.query.contains("events") {
+        println!("{{\"type\": \"reasoning\", \"text\": \"checking the workspace \"}}");
+        println!("{{\"type\": \"reasoning\", \"text\": \"for pending changes\"}}");
+        println!(
+            "{{\"type\": \"approval\", \"request_id\": \"req-demo\", \"command\": \"rm -rf tmp/demo\", \"description\": \"clean temp dir\", \"allow_session\": true, \"allow_permanent\": false}}"
+        );
+        println!(
+            "{{\"type\": \"clarify\", \"prompt_id\": \"q-demo\", \"question\": \"Which branch?\", \"choices\": [\"main\", \"dev\"], \"multi_select\": false}}"
+        );
+    }
     if inv.query.contains("tool") {
         println!(
             "{{\"type\": \"tool_use\", \"name\": \"read_file\", \"tool_call_id\": \"call-1\", \"input\": {{\"path\": \"README.md\"}}}}"

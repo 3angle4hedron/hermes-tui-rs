@@ -5,8 +5,16 @@ release; dates are UTC.
 
 ## Unreleased
 
-- P1 candidates: gateway WebSocket client (`hermes gateway attach --json`) for approvals,
-  clarify, rewind and `/btw`; image attach; lobby group-ask panel; theme files.
+- **Approvals, clarify cards and reasoning events in chat.** The stream parser now reads
+  `reasoning`/`thinking`, `approval`/`approval_request` and `clarify`/`clarify_request`
+  events; the chat renders a dim italic `thinking ›` block, an approval card (status, command,
+  description, `/approve` choices) and a clarify card (status, question, choices). New commands
+  `/approve [once|session|always|deny|<answer>]` (list or answer the oldest pending card and send
+  the decision back on the session; queued while a turn runs) and `/reasoning [on|off]` (show or
+  hide reasoning blocks), in `COMMAND_HELP` and dispatch. PTY test drives both commands against
+  the fake engine.
+- P1 candidates: gateway WebSocket client (`hermes gateway attach --json`) for live in-turn
+  approvals and clarify, rewind and `/btw`; image attach; lobby group-ask panel; theme files.
 
 ## 0.1.0 (18 Dec 2026)
 

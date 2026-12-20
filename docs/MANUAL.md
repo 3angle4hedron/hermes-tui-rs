@@ -131,7 +131,19 @@ says the turn is still running. Submit after the turn finishes.
 | `/resume` | show usage |
 | `/resume <id\|latest>` | resume that session on the next message; clears the current session id until the next result |
 | `/stack` | toggle the stack panel; enabling it starts a fresh measurement |
+| `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
+| `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
+| `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |
+| `/reasoning` | show whether reasoning events are shown |
+| `/reasoning on\|off` | show or hide reasoning (`thinking ›`) blocks in the chat |
 | anything else starting with `/` | error card: `unknown command …` |
+
+Stream events: `reasoning`/`thinking` deltas accumulate into one `thinking ›` block (dim italic);
+`approval`/`approval_request` becomes an approval card with `/approve` choices; `clarify`/
+`clarify_request` (single question or first of a `questions` batch) becomes a clarify card with
+its choices. Cards stay pending until `/approve` resolves them. When a turn is running the
+decision is queued and sent the moment the turn exits; when idle it starts the next turn on the
+same session (`approval <id>: <choice> — continue`, or the clarify answer text).
 
 ## `@path` file mentions
 
@@ -206,7 +218,7 @@ cargo run --example frame -- /tmp/hero.html midnight
 | Symptom | Check |
 | --- | --- |
 | `hermes binary not found` | `which hermes`, or pass `--hermes ~/.local/bin/hermes` |
-| Error card `hermes exited (3) without a result` | the one-shot run needed a human (approval/clarify); the stream-json path cannot answer prompts |
+| Error card `hermes exited (3) without a result` | the one-shot run needed a human; answer with `/approve` (the decision is sent back on the session) |
 | Error card `could not start hermes:` | bad `--hermes` path, permissions, or `--cwd` gone |
 | `cost —` after a turn | `hermes` stream-json `result` has tokens only; cost needs a `cost`/`cost_usd` field |
 | Header model shows `profile default` | no `--model`, no `model.default` found in the profile's `config.yaml` |

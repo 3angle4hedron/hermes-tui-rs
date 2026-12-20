@@ -9,8 +9,9 @@
 //! The decision is the mode-transition verdict (ignore / busy notice / proceed)
 //! and the command-line parse of a submitted input line: `/help`, `/quit`,
 //! `/exit`, `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`,
-//! `/stack`, `/errors [status|jobs|fix <id>|report <id>]`, a plain message, or
-//! an unknown command. Executing the action stays in `app.rs`.
+//! `/stack`, `/approve [once|session|always|deny|<answer>]`, `/reasoning [on|off]`,
+//! `/errors [status|jobs|fix <id>|report <id>]`, a plain message, or an unknown
+//! command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -44,6 +45,10 @@ pub enum CommandAction {
     ResumeSet(String),
     /// `/stack`: toggle the stack panel.
     StackToggle,
+    /// `/approve [choice|answer]`: list or answer the pending approval/clarify card.
+    Approve(String),
+    /// `/reasoning [on|off]`: show or hide reasoning blocks.
+    Reasoning(String),
     /// `/errors`: list jobs.
     ErrorsList,
     /// `/errors status` or `/errors jobs`.
@@ -132,6 +137,8 @@ fn parse_command(text: &str) -> CommandAction {
             }
         }
         "/stack" => CommandAction::StackToggle,
+        "/approve" => CommandAction::Approve(arg.to_string()),
+        "/reasoning" => CommandAction::Reasoning(arg.to_string()),
         "/errors" => {
             let parts: Vec<&str> = arg.split_whitespace().collect();
             match parts.as_slice() {
@@ -265,6 +272,16 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push('\n');
             }
             CommandAction::StackToggle => out.push_str("CMD STACK_TOGGLE\n"),
+            CommandAction::Approve(t) => {
+                out.push_str("CMD APPROVE ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
+            CommandAction::Reasoning(t) => {
+                out.push_str("CMD REASONING ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::ErrorsList => out.push_str("CMD ERRORS_LIST\n"),
             CommandAction::ErrorsJobs => out.push_str("CMD ERRORS_JOBS\n"),
             CommandAction::ErrorsFix(t) => {
@@ -324,6 +341,10 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         hex_action(rest, CommandAction::ResumeSet)?
     } else if line == "CMD STACK_TOGGLE" {
         CommandAction::StackToggle
+    } else if let Some(rest) = line.strip_prefix("CMD APPROVE ") {
+        hex_action(rest, CommandAction::Approve)?
+    } else if let Some(rest) = line.strip_prefix("CMD REASONING ") {
+        hex_action(rest, CommandAction::Reasoning)?
     } else if line == "CMD ERRORS_LIST" {
         CommandAction::ErrorsList
     } else if line == "CMD ERRORS_JOBS" {
@@ -481,6 +502,22 @@ mod tests {
             twin_decide(false, false, "/errors fix abc"),
             SubmitAction::Command(CommandAction::ErrorsFix("abc".to_string()))
         );
+        assert_eq!(
+            twin_decide(false, false, "/approve once"),
+            SubmitAction::Command(CommandAction::Approve("once".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/approve "),
+            SubmitAction::Command(CommandAction::Approve(String::new()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/reasoning off"),
+            SubmitAction::Command(CommandAction::Reasoning("off".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/reasoning"),
+            SubmitAction::Command(CommandAction::Reasoning(String::new()))
+        );
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -492,6 +529,8 @@ mod tests {
             SubmitAction::Message("héllo\nworld".to_string()),
             SubmitAction::Command(CommandAction::ProfileSwitch("beta".to_string())),
             SubmitAction::Command(CommandAction::ErrorsReport("id-9".to_string())),
+            SubmitAction::Command(CommandAction::Approve("once".to_string())),
+            SubmitAction::Command(CommandAction::Reasoning("off".to_string())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);

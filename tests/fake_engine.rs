@@ -41,6 +41,25 @@ fn app_for(dir: &Path, script: &Path) -> App {
     App::new(cfg, Theme::midnight(), dir.to_path_buf())
 }
 
+/// Submit the first message of a turn, retrying when exec hits `ETXTBSY`: while
+/// another test thread is mid-copy of its fixture, a fork from this thread can
+/// inherit that write fd and briefly block `execve` of the freshly copied binary.
+fn submit_started(app: &mut App, text: &str) {
+    for _ in 0..50 {
+        app.input.set_text(text.to_string());
+        app.submit();
+        let busy = matches!(app.blocks.last(), Some(Block::Error(e)) if e.contains("Text file busy"));
+        if !busy {
+            return;
+        }
+        app.blocks.pop();
+        app.blocks.pop();
+        app.history.pop();
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("fake engine stayed busy: {:?}", app.blocks);
+}
+
 fn wait_until_idle(app: &mut App, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
@@ -67,9 +86,8 @@ fn fake_engine_streams_into_transcript_and_resumes_session() {
     app.blocks.clear();
 
     // Turn 1: no --resume, stream text deltas, tool pair and result totals.
-    app.input.set_text("first question".to_string());
-    app.submit();
-    assert!(app.running, "turn must be running right after submit");
+    submit_started(&mut app, "first question");
+    assert!(app.running, "turn must be running right after submit: {:?}", app.blocks);
     wait_until_idle(&mut app, Duration::from_secs(5));
 
     assert_eq!(app.session_id.as_deref(), Some("local-fake-0001"));
@@ -150,13 +168,105 @@ fn fake_engine_streams_into_transcript_and_resumes_session() {
 }
 
 #[test]
+fn fake_engine_reasoning_approval_and_clarify_events() {
+    let dir = scratch("events");
+    // `demo` has no scenario keyword, so the fake runs in Demo mode and reads
+    // the query: "events" makes it emit reasoning, approval and clarify records.
+    let script = fixture(&dir, "demo");
+    let mut app = app_for(&dir, &script);
+    app.blocks.clear();
+
+    submit_started(&mut app, "trigger events");
+    wait_until_idle(&mut app, Duration::from_secs(5));
+
+    let reasoning = app
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            Block::Reasoning(t) => Some(t.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("reasoning block: {:?}", app.blocks));
+    assert_eq!(reasoning, "checking the workspace for pending changes");
+
+    let approval = app
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            Block::Approval(c) => Some(c.clone()),
+            _ => None,
+        })
+        .expect("approval card");
+    assert_eq!(approval.id.as_deref(), Some("req-demo"));
+    assert_eq!(approval.command, "rm -rf tmp/demo");
+    assert_eq!(approval.description, "clean temp dir");
+    assert!(approval.allow_session);
+    assert!(!approval.allow_permanent);
+    assert!(approval.decision.is_none());
+
+    let clarify = app
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            Block::Clarify(c) => Some(c.clone()),
+            _ => None,
+        })
+        .expect("clarify card");
+    assert_eq!(clarify.id.as_deref(), Some("q-demo"));
+    assert_eq!(clarify.question, "Which branch?");
+    assert_eq!(clarify.choices, vec!["main".to_string(), "dev".to_string()]);
+    assert!(clarify.answer.is_none());
+
+    // /approve once resolves the approval card and sends the decision back on
+    // the session (a new turn against the fake engine).
+    app.input.set_text("/approve once".to_string());
+    app.submit();
+    wait_until_idle(&mut app, Duration::from_secs(5));
+    let approval = app
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            Block::Approval(c) => Some(c.clone()),
+            _ => None,
+        })
+        .expect("approval card after decision");
+    assert_eq!(approval.decision.as_deref(), Some("once"));
+    assert!(
+        app.blocks.iter().any(|b| matches!(b, Block::User(t) if t == "approval req-demo: once — continue")),
+        "decision sent back on the session: {:?}",
+        app.blocks
+    );
+
+    // /approve <answer> answers the clarify card with a plain message.
+    app.input.set_text("/approve dev".to_string());
+    app.submit();
+    wait_until_idle(&mut app, Duration::from_secs(5));
+    let clarify = app
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            Block::Clarify(c) => Some(c.clone()),
+            _ => None,
+        })
+        .expect("clarify card after answer");
+    assert_eq!(clarify.answer.as_deref(), Some("dev"));
+    assert!(app.blocks.iter().any(|b| matches!(b, Block::User(t) if t == "dev")));
+
+    // /reasoning off hides reasoning without dropping the blocks.
+    app.input.set_text("/reasoning off".to_string());
+    app.submit();
+    assert!(!app.show_reasoning);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn fake_engine_exit_without_result_becomes_error_card() {
     let dir = scratch("fail");
     let script = fixture(&dir, "fail");
     let mut app = app_for(&dir, &script);
     app.blocks.clear();
-    app.input.set_text("will fail".to_string());
-    app.submit();
+    submit_started(&mut app, "will fail");
     wait_until_idle(&mut app, Duration::from_secs(5));
 
     assert!(!app.running);
@@ -177,8 +287,7 @@ fn ctrl_c_stops_a_running_turn() {
     let script = fixture(&dir, "hang");
     let mut app = app_for(&dir, &script);
     app.blocks.clear();
-    app.input.set_text("long running".to_string());
-    app.submit();
+    submit_started(&mut app, "long running");
     assert!(app.running);
     // Wait briefly so the child is definitely spawned, then Ctrl-C.
     thread::sleep(Duration::from_millis(150));

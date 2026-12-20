@@ -8,6 +8,7 @@
 // The pure slice: the mode-transition verdict (running / busy notice) and the
 // command-line parse of an already submitted input line: `/help`, `/quit`, `/exit`,
 // `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`, `/stack`,
+// `/approve [choice|answer]`, `/reasoning [on|off]`,
 // `/errors [status|jobs|fix <id>|report <id>]`, or a plain message. Executing the
 // action (block updates, engine spawn, profile listing, errfix calls, screen) stays
 // in Rust.
@@ -243,6 +244,8 @@ enum Action {
     ResumeUsage,
     ResumeSet(String),
     StackToggle,
+    Approve(String),
+    Reasoning(String),
     ErrorsList,
     ErrorsJobs,
     ErrorsFix(String),
@@ -288,6 +291,12 @@ fn parse_command(text: &str) -> Action {
     }
     if cmd_s == "/stack" {
         return Action::StackToggle;
+    }
+    if cmd_s == "/approve" {
+        return Action::Approve(String::from(arg_s));
+    }
+    if cmd_s == "/reasoning" {
+        return Action::Reasoning(String::from(arg_s));
     }
     if cmd_s == "/errors" {
         let parts = split_whitespace(arg_s);
@@ -370,6 +379,16 @@ fn encode(action: &Action) -> String {
             s.push('\n');
         }
         Action::StackToggle => s.push_str("CMD STACK_TOGGLE\n"),
+        Action::Approve(t) => {
+            s.push_str("CMD APPROVE ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Reasoning(t) => {
+            s.push_str("CMD REASONING ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
         Action::ErrorsList => s.push_str("CMD ERRORS_LIST\n"),
         Action::ErrorsJobs => s.push_str("CMD ERRORS_JOBS\n"),
         Action::ErrorsFix(t) => {

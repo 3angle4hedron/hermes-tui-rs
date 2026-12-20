@@ -11,7 +11,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Wrap};
 use unicode_width::UnicodeWidthStr;
 
-use crate::app::{App, Block as ChatBlock, ToolResultView, fmt_cost, fmt_int, short_path, truncate_chars};
+use crate::app::{
+    App, ApprovalCard, Block as ChatBlock, ClarifyCard, ToolResultView, fmt_cost, fmt_int, short_path, truncate_chars,
+};
 use crate::markdown;
 use crate::stack::Health;
 use crate::theme::Theme;
@@ -275,6 +277,34 @@ pub fn chat_lines(app: &App, width: usize, theme: &Theme) -> Vec<Line<'static>> 
                 out.extend(body);
                 out.push(Line::default());
             }
+            ChatBlock::Reasoning(text) => {
+                if !app.show_reasoning {
+                    continue;
+                }
+                let style = Style::default().fg(theme.muted).add_modifier(Modifier::ITALIC);
+                let mut wrapped =
+                    markdown::wrap_text(text, width.saturating_sub(2), "thinking › ", "           ", style);
+                if let Some(first) = wrapped.first_mut() {
+                    let mut spans = vec![Span::raw(" ")];
+                    spans.append(&mut first.spans);
+                    *first = Line::from(spans);
+                }
+                for line in wrapped.iter_mut().skip(1) {
+                    let mut spans = vec![Span::raw(" ")];
+                    spans.append(&mut line.spans);
+                    *line = Line::from(spans);
+                }
+                out.extend(wrapped);
+                out.push(Line::default());
+            }
+            ChatBlock::Approval(card_data) => {
+                out.extend(approval_card(card_data, width, theme));
+                out.push(Line::default());
+            }
+            ChatBlock::Clarify(card_data) => {
+                out.extend(clarify_card(card_data, width, theme));
+                out.push(Line::default());
+            }
             ChatBlock::Tool { name, args, result, .. } => {
                 out.extend(tool_card(name, args, result.as_ref(), width, theme));
                 out.push(Line::default());
@@ -414,6 +444,84 @@ fn tool_card(
     card(&format!("tool: {name}"), rows, color, card_w)
 }
 
+fn approval_card(card_data: &ApprovalCard, width: usize, theme: &Theme) -> Vec<Line<'static>> {
+    let card_w = width.min(110);
+    let inner = card_w.saturating_sub(4);
+    let pending = card_data.decision.is_none();
+    let color = if pending { theme.warn } else { theme.ok };
+    let mut rows: Vec<Vec<Span<'static>>> = Vec::new();
+    let status = card_data.decision.clone().unwrap_or_else(|| "pending".to_string());
+    rows.push(vec![
+        Span::styled("status ", Style::default().fg(theme.muted)),
+        Span::styled(status, Style::default().fg(color).add_modifier(Modifier::BOLD)),
+    ]);
+    let command = if card_data.command.is_empty() {
+        "(no command)".to_string()
+    } else {
+        truncate_chars(&collapse_ws(&card_data.command), inner.saturating_sub(9))
+    };
+    rows.push(vec![
+        Span::styled("command ", Style::default().fg(theme.muted)),
+        Span::styled(command, Style::default().fg(theme.fg)),
+    ]);
+    if !card_data.description.is_empty() {
+        let desc = truncate_chars(&collapse_ws(&card_data.description), inner.saturating_sub(13));
+        rows.push(vec![
+            Span::styled("description ", Style::default().fg(theme.muted)),
+            Span::styled(desc, Style::default().fg(theme.fg)),
+        ]);
+    }
+    if pending {
+        let mut opts = vec!["once", "deny"];
+        if card_data.allow_session {
+            opts.push("session");
+        }
+        if card_data.allow_permanent {
+            opts.push("always");
+        }
+        rows.push(vec![Span::styled(format!("/approve <{}>", opts.join("|")), Style::default().fg(theme.accent))]);
+    }
+    let label = match &card_data.id {
+        Some(id) => format!("approval: {}", truncate_chars(id, 24)),
+        None => "approval".to_string(),
+    };
+    card(&label, rows, color, card_w)
+}
+
+fn clarify_card(card_data: &ClarifyCard, width: usize, theme: &Theme) -> Vec<Line<'static>> {
+    let card_w = width.min(110);
+    let inner = card_w.saturating_sub(4);
+    let pending = card_data.answer.is_none();
+    let color = if pending { theme.accent } else { theme.ok };
+    let mut rows: Vec<Vec<Span<'static>>> = Vec::new();
+    let status = match &card_data.answer {
+        None => "pending".to_string(),
+        Some(a) => format!("answered: {a}"),
+    };
+    rows.push(vec![
+        Span::styled("status ", Style::default().fg(theme.muted)),
+        Span::styled(status, Style::default().fg(color).add_modifier(Modifier::BOLD)),
+    ]);
+    let question = truncate_chars(&collapse_ws(&card_data.question), inner.saturating_sub(2));
+    rows.push(vec![Span::styled(question, Style::default().fg(theme.fg))]);
+    if !card_data.choices.is_empty() {
+        let joined =
+            card_data.choices.iter().enumerate().map(|(i, c)| format!("{}. {c}", i + 1)).collect::<Vec<_>>().join("  ");
+        rows.push(vec![
+            Span::styled("choices ", Style::default().fg(theme.muted)),
+            Span::styled(truncate_chars(&joined, inner.saturating_sub(9)), Style::default().fg(theme.fg)),
+        ]);
+    }
+    if pending {
+        rows.push(vec![Span::styled("/approve <answer>", Style::default().fg(theme.accent))]);
+    }
+    let label = match &card_data.id {
+        Some(id) => format!("clarify: {}", truncate_chars(id, 24)),
+        None => "clarify".to_string(),
+    };
+    card(&label, rows, color, card_w)
+}
+
 fn error_card(msg: &str, width: usize, theme: &Theme) -> Vec<Line<'static>> {
     let card_w = width.min(110);
     let inner = card_w.saturating_sub(4);
@@ -541,6 +649,47 @@ mod tests {
         assert!(all.contains("local-055a6eb5…"), "{all}");
         // Input placeholder is inside the message box.
         assert!(all.contains("Ask Hermes…"), "{all}");
+    }
+
+    #[test]
+    fn reasoning_approval_and_clarify_cards_render() {
+        let mut app = fixture_app(false, true);
+        app.blocks.clear();
+        app.blocks.push(ChatBlock::Reasoning("weighing the options".to_string()));
+        app.blocks.push(ChatBlock::Approval(ApprovalCard {
+            id: Some("req-1".to_string()),
+            command: "rm -rf tmp".to_string(),
+            description: "clean temp".to_string(),
+            allow_session: true,
+            allow_permanent: false,
+            decision: None,
+        }));
+        app.blocks.push(ChatBlock::Clarify(ClarifyCard {
+            id: Some("q-1".to_string()),
+            question: "Which branch?".to_string(),
+            choices: vec!["main".to_string(), "dev".to_string()],
+            multi_select: false,
+            answer: None,
+        }));
+        let lines = render(&mut app, 100, 30);
+        let all = lines.join("\n");
+        assert!(all.contains("thinking › weighing the options"), "{all}");
+        assert!(all.contains("approval: req-1"), "{all}");
+        assert!(all.contains("command rm -rf tmp"), "{all}");
+        assert!(all.contains("clean temp"), "{all}");
+        assert!(all.contains("/approve <once|deny|session>"), "{all}");
+        assert!(all.contains("clarify: q-1"), "{all}");
+        assert!(all.contains("Which branch?"), "{all}");
+        assert!(all.contains("1. main  2. dev"), "{all}");
+        assert!(all.contains("/approve <answer>"), "{all}");
+
+        // `/reasoning off` hides the thinking block but keeps the cards.
+        app.show_reasoning = false;
+        let lines = render(&mut app, 100, 30);
+        let all = lines.join("\n");
+        assert!(!all.contains("thinking ›"), "{all}");
+        assert!(all.contains("approval: req-1"), "{all}");
+        assert!(all.contains("clarify: q-1"), "{all}");
     }
 
     #[test]

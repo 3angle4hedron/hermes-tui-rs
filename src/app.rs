@@ -11,7 +11,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
-use crate::event::{Event, Tokens, session_id_from_stderr};
+use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
 use crate::mentions::{self, MentionLimits};
 use crate::stack::StackState;
 use crate::theme::Theme;
@@ -25,6 +25,8 @@ pub const COMMAND_HELP: &str = "\
 /model [id]        show or set the model override (`/model -` clears it)
 /resume <id|latest> resume a session on the next message
 /stack             toggle the stack health panel
+/approve [once|session|always|deny|<answer>]  answer a pending approval or clarify card
+/reasoning [on|off]  show or hide reasoning events in the chat
 /errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
 
 @path              attach a file (Tab completes the path; contents go with the next message)
@@ -173,6 +175,38 @@ pub struct ToolResultView {
     pub duration_ms: Option<u64>,
 }
 
+/// An approval request shown as a card in the transcript.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApprovalCard {
+    /// Request id from the child process.
+    pub id: Option<String>,
+    /// Command or tool call waiting for a decision.
+    pub command: String,
+    /// Human explanation of the request.
+    pub description: String,
+    /// Whether "session" is offered.
+    pub allow_session: bool,
+    /// Whether "always" is offered.
+    pub allow_permanent: bool,
+    /// Decision recorded by `/approve`; `None` while pending.
+    pub decision: Option<String>,
+}
+
+/// A clarify question shown as a card in the transcript.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClarifyCard {
+    /// Prompt id from the child process.
+    pub id: Option<String>,
+    /// Question text.
+    pub question: String,
+    /// Suggested answers.
+    pub choices: Vec<String>,
+    /// Whether several choices may be picked.
+    pub multi_select: bool,
+    /// Answer recorded by `/approve`; `None` while pending.
+    pub answer: Option<String>,
+}
+
 /// One chat transcript block.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
@@ -180,6 +214,12 @@ pub enum Block {
     User(String),
     /// Assistant text (Markdown), accumulated from `text` deltas.
     Assistant(String),
+    /// Reasoning / thinking deltas, shown when `/reasoning` is on.
+    Reasoning(String),
+    /// Approval request card.
+    Approval(ApprovalCard),
+    /// Clarify question card.
+    Clarify(ClarifyCard),
     /// Tool call card.
     Tool {
         /// Tool name.
@@ -371,6 +411,36 @@ pub fn format_tool_args(input: Option<&Value>) -> String {
     }
 }
 
+/// One-line description of a pending approval or clarify card, for `/approve`.
+fn describe_pending(block: &Block) -> String {
+    match block {
+        Block::Approval(c) => {
+            let id = c.id.as_deref().unwrap_or("pending");
+            let mut opts = vec!["once", "deny"];
+            if c.allow_session {
+                opts.push("session");
+            }
+            if c.allow_permanent {
+                opts.push("always");
+            }
+            let mut line = format!("pending approval {id} · {} · /approve <{}>", c.command, opts.join("|"));
+            if !c.description.is_empty() {
+                line.push_str(&format!(" · {}", c.description));
+            }
+            line
+        }
+        Block::Clarify(c) => {
+            let id = c.id.as_deref().unwrap_or("question");
+            let mut line = format!("pending clarify {id} · {} · /approve <answer>", c.question);
+            if !c.choices.is_empty() {
+                line.push_str(&format!(" · choices: {}", c.choices.join(", ")));
+            }
+            line
+        }
+        _ => "no pending approval or clarify card".to_string(),
+    }
+}
+
 /// Truncate to `max` characters, appending `…` when cut.
 pub fn truncate_chars(s: &str, max: usize) -> String {
     if max == 0 {
@@ -484,6 +554,10 @@ pub struct App {
     pub cost_usd: Option<f64>,
     /// Turns started in this transcript.
     pub turns: u32,
+    /// Render reasoning blocks in the chat (`/reasoning`).
+    pub show_reasoning: bool,
+    /// Answer recorded by `/approve` while a turn was running; sent on exit.
+    queued_answer: Option<String>,
     /// Set by `/quit`, Ctrl-C on empty input, or the main loop.
     pub should_quit: bool,
     /// First visible chat line.
@@ -542,6 +616,8 @@ impl App {
             tokens: Tokens::default(),
             cost_usd: None,
             turns: 0,
+            show_reasoning: true,
+            queued_answer: None,
             should_quit: false,
             scroll: 0,
             follow: true,
@@ -654,6 +730,7 @@ impl App {
                 self.session_id = None;
                 self.resume_target = None;
                 self.announced_session = false;
+                self.queued_answer = None;
                 self.tokens = Tokens::default();
                 self.cost_usd = None;
                 self.elapsed = Duration::default();
@@ -702,6 +779,45 @@ impl App {
                 self.blocks.push(Block::Info(format!("next message resumes session {arg}")));
             }
             CommandAction::StackToggle => self.stack.toggle(),
+            CommandAction::Approve(arg) => {
+                if arg.is_empty() {
+                    let text = match self.pending_card() {
+                        Some(idx) => describe_pending(&self.blocks[idx]),
+                        None => "no pending approval or clarify card".to_string(),
+                    };
+                    self.blocks.push(Block::Info(text));
+                } else {
+                    match self.resolve_pending(&arg) {
+                        Ok((summary, follow_up)) => {
+                            self.blocks.push(Block::Info(summary));
+                            self.send_answer(follow_up);
+                        }
+                        Err(e) => self.blocks.push(Block::Error(e)),
+                    }
+                }
+            }
+            CommandAction::Reasoning(arg) => match arg.to_ascii_lowercase().as_str() {
+                "" => self.blocks.push(Block::Info(format!(
+                    "reasoning: {} · /reasoning on|off toggles",
+                    if self.show_reasoning { "shown" } else { "hidden" }
+                ))),
+                "on" => {
+                    self.show_reasoning = true;
+                    self.blocks.push(Block::Info("reasoning → shown".to_string()));
+                }
+                "off" => {
+                    self.show_reasoning = false;
+                    self.blocks.push(Block::Info("reasoning → hidden".to_string()));
+                }
+                "toggle" => {
+                    self.show_reasoning = !self.show_reasoning;
+                    self.blocks.push(Block::Info(format!(
+                        "reasoning → {}",
+                        if self.show_reasoning { "shown" } else { "hidden" }
+                    )));
+                }
+                _ => self.blocks.push(Block::Error("usage: /reasoning [on|off]".to_string())),
+            },
             CommandAction::ErrorsList => {
                 let result = errfix_list();
                 self.show_errors_result(result);
@@ -746,6 +862,78 @@ impl App {
             Ok(text) => self.blocks.push(Block::Info(text)),
             Err(e) => self.blocks.push(Block::Error(e)),
         }
+    }
+
+    /// Index of the oldest pending approval or clarify card.
+    fn pending_card(&self) -> Option<usize> {
+        self.blocks.iter().position(|b| match b {
+            Block::Approval(c) => c.decision.is_none(),
+            Block::Clarify(c) => c.answer.is_none(),
+            _ => false,
+        })
+    }
+
+    /// Record the answer to the oldest pending card. Returns the transcript
+    /// summary and the follow-up message sent back on the session.
+    fn resolve_pending(&mut self, arg: &str) -> Result<(String, String), String> {
+        let Some(idx) = self.pending_card() else {
+            return Err("no pending approval or clarify card".to_string());
+        };
+        match &self.blocks[idx] {
+            Block::Approval(c) => {
+                let choice = arg.trim().to_ascii_lowercase();
+                let allowed = match choice.as_str() {
+                    "once" | "deny" => true,
+                    "session" => c.allow_session,
+                    "always" => c.allow_permanent,
+                    _ => false,
+                };
+                if !allowed {
+                    let mut opts = vec!["once", "deny"];
+                    if c.allow_session {
+                        opts.push("session");
+                    }
+                    if c.allow_permanent {
+                        opts.push("always");
+                    }
+                    return Err(format!("usage: /approve <{}>", opts.join("|")));
+                }
+                let id = c.id.clone().unwrap_or_else(|| "pending".to_string());
+                let command = c.command.clone();
+                if let Block::Approval(card) = &mut self.blocks[idx] {
+                    card.decision = Some(choice.clone());
+                }
+                let summary = format!("approval {id} → {choice} · {command}");
+                let follow_up = format!("approval {id}: {choice} — continue");
+                Ok((summary, follow_up))
+            }
+            Block::Clarify(c) => {
+                let answer = arg.trim();
+                if answer.is_empty() {
+                    return Err("usage: /approve <answer>".to_string());
+                }
+                let id = c.id.clone().unwrap_or_else(|| "question".to_string());
+                let question = c.question.clone();
+                if let Block::Clarify(card) = &mut self.blocks[idx] {
+                    card.answer = Some(answer.to_string());
+                }
+                Ok((format!("clarify {id} → {answer} · {question}"), answer.to_string()))
+            }
+            _ => Err("no pending approval or clarify card".to_string()),
+        }
+    }
+
+    /// Send an answer back on the session: immediately when idle, else queued
+    /// for the moment the running turn ends.
+    fn send_answer(&mut self, prompt: String) {
+        if self.running {
+            self.queued_answer = Some(prompt);
+            self.blocks.push(Block::Info("answer recorded — it will be sent when the turn ends".to_string()));
+            return;
+        }
+        self.history.push(prompt.clone());
+        self.blocks.push(Block::User(prompt.clone()));
+        self.start_turn(&prompt);
     }
 
     fn switch_profile(&mut self, name: &str) {
@@ -972,7 +1160,8 @@ impl App {
     }
 
     fn on_exit(&mut self, code: Option<i32>, stopped: bool) {
-        if stopped || self.stopped_note {
+        let was_stopped = stopped || self.stopped_note;
+        if was_stopped {
             self.running = false;
             self.stopped_note = false;
             self.blocks.push(Block::Info("■ stopped".to_string()));
@@ -989,6 +1178,12 @@ impl App {
         } else {
             // Result already recorded the elapsed time; just settle the state.
             self.running = false;
+        }
+        // An approval/clarify answer typed while the turn ran goes out now.
+        if !was_stopped && let Some(prompt) = self.queued_answer.take() {
+            self.history.push(prompt.clone());
+            self.blocks.push(Block::User(prompt.clone()));
+            self.start_turn(&prompt);
         }
     }
 
@@ -1016,6 +1211,30 @@ impl App {
                     Some(Block::Assistant(text)) => text.push_str(&t),
                     _ => self.blocks.push(Block::Assistant(t)),
                 }
+            }
+            Event::Reasoning(t) => {
+                if t.is_empty() {
+                    return;
+                }
+                match self.blocks.last_mut() {
+                    Some(Block::Reasoning(text)) => text.push_str(&t),
+                    _ => self.blocks.push(Block::Reasoning(t)),
+                }
+            }
+            Event::Approval(req) => {
+                let ApprovalRequest { id, command, description, allow_session, allow_permanent } = req;
+                self.blocks.push(Block::Approval(ApprovalCard {
+                    id,
+                    command,
+                    description,
+                    allow_session,
+                    allow_permanent,
+                    decision: None,
+                }));
+            }
+            Event::Clarify(req) => {
+                let ClarifyRequest { id, question, choices, multi_select } = req;
+                self.blocks.push(Block::Clarify(ClarifyCard { id, question, choices, multi_select, answer: None }));
             }
             Event::ToolUse { name, id, input } => {
                 let args = format_tool_args(input.as_ref());
@@ -1490,6 +1709,122 @@ mod tests {
         app.scroll_down(200);
         assert!(app.follow);
         assert_eq!(app.scroll, 80);
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn approve_and_reasoning_commands_are_wired() {
+        assert!(COMMAND_HELP.contains("/approve"));
+        assert!(COMMAND_HELP.contains("/reasoning"));
+        let home = scratch("approvecmd");
+        let mut app = app_with(&home);
+        app.blocks.clear();
+
+        // /reasoning reports and toggles the reasoning view.
+        app.input.set_text("/reasoning".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("shown")), "{:?}", app.blocks);
+        app.input.set_text("/reasoning off".to_string());
+        app.submit();
+        assert!(!app.show_reasoning);
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("hidden")));
+        app.input.set_text("/reasoning on".to_string());
+        app.submit();
+        assert!(app.show_reasoning);
+        app.input.set_text("/reasoning sideways".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("usage: /reasoning")));
+
+        // /approve with nothing pending says so.
+        app.input.set_text("/approve".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("no pending approval or clarify card")),
+            "{:?}",
+            app.blocks
+        );
+
+        // An approval event renders a pending card; /approve lists and resolves it.
+        app.apply_event(Event::Approval(ApprovalRequest {
+            id: Some("req-1".to_string()),
+            command: "rm -rf tmp".to_string(),
+            description: "clean temp".to_string(),
+            allow_session: true,
+            allow_permanent: false,
+        }));
+        app.input.set_text("/approve".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("pending approval req-1") && t.contains("/approve <once|deny|session>")),
+            "{:?}",
+            app.blocks
+        );
+        // `always` is refused when the request did not offer a permanent allow.
+        app.input.set_text("/approve always".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("usage: /approve")));
+        app.input.set_text("/approve once".to_string());
+        app.submit();
+        let card = app
+            .blocks
+            .iter()
+            .find_map(|b| match b {
+                Block::Approval(c) => Some(c),
+                _ => None,
+            })
+            .expect("approval card");
+        assert_eq!(card.decision.as_deref(), Some("once"));
+        assert!(
+            app.blocks.iter().any(|b| matches!(b, Block::Info(t) if t.contains("approval req-1 → once"))),
+            "{:?}",
+            app.blocks
+        );
+
+        // A clarify event renders a card; /approve <answer> answers it.
+        app.blocks.clear();
+        app.apply_event(Event::Clarify(ClarifyRequest {
+            id: Some("q-1".to_string()),
+            question: "Which branch?".to_string(),
+            choices: vec!["main".to_string(), "dev".to_string()],
+            multi_select: false,
+        }));
+        app.input.set_text("/approve dev".to_string());
+        app.submit();
+        let card = app
+            .blocks
+            .iter()
+            .find_map(|b| match b {
+                Block::Clarify(c) => Some(c),
+                _ => None,
+            })
+            .expect("clarify card");
+        assert_eq!(card.answer.as_deref(), Some("dev"));
+        assert!(
+            app.blocks.iter().any(|b| matches!(b, Block::Info(t) if t.contains("clarify q-1 → dev"))),
+            "{:?}",
+            app.blocks
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn reasoning_events_accumulate_into_one_block() {
+        let home = scratch("reasoning-events");
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.apply_event(Event::Reasoning("weigh ".to_string()));
+        app.apply_event(Event::Reasoning("options".to_string()));
+        app.apply_event(Event::Text("answer".to_string()));
+        let reasoning: Vec<&str> = app
+            .blocks
+            .iter()
+            .filter_map(|b| match b {
+                Block::Reasoning(t) => Some(t.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reasoning, vec!["weigh options"]);
+        assert!(matches!(app.blocks.last(), Some(Block::Assistant(t)) if t == "answer"));
         let _ = fs::remove_dir_all(&home);
     }
 

@@ -164,3 +164,14 @@
 {"name":"unknown-unicode","running":false,"busy":false,"input":"/café","expect":{"kind":"CMD_UNKNOWN","arg":"/café"}}
 {"name":"unknown-unicode-arg","running":false,"busy":false,"input":"/café x","expect":{"kind":"CMD_UNKNOWN","arg":"/café"}}
 {"name":"unknown-nbsp-arg","running":false,"busy":false,"input":"/ x","expect":{"kind":"CMD_UNKNOWN","arg":"/"}}
+{"name": "approve-list", "running": false, "busy": false, "input": "/approve", "expect": {"kind": "CMD_APPROVE", "arg": ""}}
+{"name": "approve-once", "running": false, "busy": false, "input": "/approve once", "expect": {"kind": "CMD_APPROVE", "arg": "once"}}
+{"name": "approve-padded", "running": false, "busy": false, "input": "  /approve  session  ", "expect": {"kind": "CMD_APPROVE", "arg": "session"}}
+{"name": "approve-answer", "running": false, "busy": false, "input": "/approve use the dev branch", "expect": {"kind": "CMD_APPROVE", "arg": "use the dev branch"}}
+{"name": "approve-tab", "running": false, "busy": false, "input": "/approve\tdeny", "expect": {"kind": "CMD_APPROVE", "arg": "deny"}}
+{"name": "approve-unicode-answer", "running": false, "busy": false, "input": "/approve café", "expect": {"kind": "CMD_APPROVE", "arg": "café"}}
+{"name": "approve-running-busy", "running": true, "busy": false, "input": "/approve once", "expect": {"kind": "BUSY"}}
+{"name": "reasoning-show", "running": false, "busy": false, "input": "/reasoning", "expect": {"kind": "CMD_REASONING", "arg": ""}}
+{"name": "reasoning-off", "running": false, "busy": false, "input": "/reasoning off", "expect": {"kind": "CMD_REASONING", "arg": "off"}}
+{"name": "reasoning-padded", "running": false, "busy": false, "input": " /reasoning  ON ", "expect": {"kind": "CMD_REASONING", "arg": "ON"}}
+{"name": "reasoning-running-busy", "running": true, "busy": false, "input": "/reasoning off", "expect": {"kind": "BUSY"}}
