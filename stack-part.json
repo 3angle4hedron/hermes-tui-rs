@@ -34,5 +34,5 @@
   "depends_on": [],
   "used_by": [],
   "license": "MIT OR Apache-2.0",
-  "repo": "https://github.com/Hermes-cli-rs/hermes-tui-rs"
+  "repo": "https://github.com/Lobotomy-Labs/hermes-tui-rs"
 }
