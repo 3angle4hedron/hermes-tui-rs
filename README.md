@@ -6,9 +6,9 @@
 
 <br>
 
-[![ci](https://img.shields.io/github/actions/workflow/status/Hermes-cli-rs/hermes-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/Hermes-cli-rs/hermes-tui-rs/actions/workflows/ci.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/Lobotomy-Labs/hermes-tui-rs/ci.yml?branch=main&label=ci)](https://github.com/Lobotomy-Labs/hermes-tui-rs/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
-[![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/Hermes-cli-rs/hermes-tui-rs/releases/latest)
+[![version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational.svg)](https://github.com/Lobotomy-Labs/hermes-tui-rs/releases/latest)
 [![rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
 
 ```
@@ -38,22 +38,22 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 
 | Part | Role |
 |---|---|
-| [hermes-powerkit](https://github.com/Hermes-cli-rs/hermes-powerkit) | setup and control plane |
-| [littlebit-hermes-rs](https://github.com/Hermes-cli-rs/littlebit-hermes-rs) | local skill runtime and tiny models |
-| [lobby-multiplayer-rs](https://github.com/Hermes-cli-rs/lobby-multiplayer-rs) | multi-agent build board and group council |
-| [free-council-rs](https://github.com/Hermes-cli-rs/free-council-rs) | free LLM tracker, key page and councils |
-| [lobby-hub-rs](https://github.com/Hermes-cli-rs/lobby-hub-rs) | group-question HTTP hub |
-| [hermes-tui-rs](https://github.com/Hermes-cli-rs/hermes-tui-rs) | terminal front-end |
-| [researcher-loop-rs](https://github.com/Hermes-cli-rs/researcher-loop-rs) | free research worker feeding LittleBit |
-| [audit-agent-rs](https://github.com/Hermes-cli-rs/audit-agent-rs) | repo and stack audit CLI |
-| [powerkit-android](https://github.com/Hermes-cli-rs/powerkit-android) | one-click hub and Android app |
-| [bot-avatars-rs](https://github.com/Hermes-cli-rs/bot-avatars-rs) | procedural + realistic-anime avatar generator |
-| [platform-dev-rs](https://github.com/Hermes-cli-rs/platform-dev-rs) | multi-platform dev, emulation and phone CLI + skills + plugin |
-| [config-ref-rs](https://github.com/Hermes-cli-rs/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
-| [license-guard-rs](https://github.com/Hermes-cli-rs/license-guard-rs) | licence policy check and licence-writing CLI + skill |
-| [host-exec-rs](https://github.com/Hermes-cli-rs/host-exec-rs) | token-gated loopback host-command bridge |
-| [agent-cli-rs](https://github.com/Hermes-cli-rs/agent-cli-rs) | clean-room agentic coding CLI |
-| [imgrid-rs](https://github.com/Hermes-cli-rs/imgrid-rs) | image-grid cut/pack and text-to-PNG token savings CLI + skill |
+| [hermes-powerkit](https://github.com/Lobotomy-Labs/hermes-powerkit) | setup and control plane |
+| [littlebit-hermes-rs](https://github.com/Lobotomy-Labs/littlebit-hermes-rs) | local skill runtime and tiny models |
+| [lobby-multiplayer-rs](https://github.com/Lobotomy-Labs/lobby-multiplayer-rs) | multi-agent build board and group council |
+| [free-council-rs](https://github.com/Lobotomy-Labs/free-council-rs) | free LLM tracker, key page and councils |
+| [lobby-hub-rs](https://github.com/Lobotomy-Labs/lobby-hub-rs) | group-question HTTP hub |
+| [hermes-tui-rs](https://github.com/Lobotomy-Labs/hermes-tui-rs) | terminal front-end |
+| [researcher-loop-rs](https://github.com/Lobotomy-Labs/researcher-loop-rs) | free research worker feeding LittleBit |
+| [audit-agent-rs](https://github.com/Lobotomy-Labs/audit-agent-rs) | repo and stack audit CLI |
+| [powerkit-android](https://github.com/Lobotomy-Labs/powerkit-android) | one-click hub and Android app |
+| [bot-avatars-rs](https://github.com/Lobotomy-Labs/bot-avatars-rs) | procedural + realistic-anime avatar generator |
+| [platform-dev-rs](https://github.com/Lobotomy-Labs/platform-dev-rs) | multi-platform dev, emulation and phone CLI + skills + plugin |
+| [config-ref-rs](https://github.com/Lobotomy-Labs/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
+| [license-guard-rs](https://github.com/Lobotomy-Labs/license-guard-rs) | licence policy check and licence-writing CLI + skill |
+| [host-exec-rs](https://github.com/Lobotomy-Labs/host-exec-rs) | token-gated loopback host-command bridge |
+| [agent-cli-rs](https://github.com/Lobotomy-Labs/agent-cli-rs) | clean-room agentic coding CLI |
+| [imgrid-rs](https://github.com/Lobotomy-Labs/imgrid-rs) | image-grid cut/pack and text-to-PNG token savings CLI + skill |
 | triad-forge-rs | self-authorized security testing (web DAST, SAST sinks, LLM probes, AI-defense adversary) + SARIF and fix queue |
 | secure-tree-rs | repo inventory, git-bundle backup, restore proof, encrypted single-repo snapshot and GitHub hardening CLI + skill |
 | ciphersphere-rs | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
@@ -63,22 +63,22 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | announce-rs | release announcer for X and LinkedIn |
 | oldpy-rs | parity smoke test |
 | hermes-port-rs | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
-| [artbridge-rs](https://github.com/Hermes-cli-rs/artbridge-rs) | bridge and control client for 19 installed design apps |
-| [token-spend-rs](https://github.com/Hermes-cli-rs/token-spend-rs) | token cost and spend analysis |
-| [errfix-rs](https://github.com/Hermes-cli-rs/errfix-rs) | report errors and fix them |
-| [community-build-rs](https://github.com/Hermes-cli-rs/community-build-rs) | community release loop: issues and build requests -> master brain plan -> PR -> release |
-| [lane-router-rs](https://github.com/Hermes-cli-rs/lane-router-rs) | lane router: work category -> model chain, reasoning effort, fallback and picker |
-| [dag-run-rs](https://github.com/Hermes-cli-rs/dag-run-rs) | DAG node runs: goal -> graph of nodes, parallel ready nodes, write-scope isolation, repair and verify |
-| [skill-router-rs](https://github.com/Hermes-cli-rs/skill-router-rs) | skill router: index the shared skill library and route a task to the expert skills that fit |
-| [hermes-parity-rs](https://github.com/Hermes-cli-rs/hermes-parity-rs) | parity agent group: capability snapshot, parity matrix across every Hermes version, per-version builder agents, check/build/release, timer |
-| [hermes-backup-rs](https://github.com/Hermes-cli-rs/hermes-backup-rs) | profile backup, verify and restore |
-| [skill-review-rs](https://github.com/Hermes-cli-rs/skill-review-rs) | skill revision review, approve, rollback, protect |
-| [gateway-trust-rs](https://github.com/Hermes-cli-rs/gateway-trust-rs) | gateway TLS pinning and credential hygiene audit |
-| [context-meter-rs](https://github.com/Hermes-cli-rs/context-meter-rs) | chat context usage estimate and compaction planner |
+| [artbridge-rs](https://github.com/Lobotomy-Labs/artbridge-rs) | bridge and control client for 19 installed design apps |
+| [token-spend-rs](https://github.com/Lobotomy-Labs/token-spend-rs) | token cost and spend analysis |
+| [errfix-rs](https://github.com/Lobotomy-Labs/errfix-rs) | report errors and fix them |
+| [community-build-rs](https://github.com/Lobotomy-Labs/community-build-rs) | community release loop: issues and build requests -> master brain plan -> PR -> release |
+| [lane-router-rs](https://github.com/Lobotomy-Labs/lane-router-rs) | lane router: work category -> model chain, reasoning effort, fallback and picker |
+| [dag-run-rs](https://github.com/Lobotomy-Labs/dag-run-rs) | DAG node runs: goal -> graph of nodes, parallel ready nodes, write-scope isolation, repair and verify |
+| [skill-router-rs](https://github.com/Lobotomy-Labs/skill-router-rs) | skill router: index the shared skill library and route a task to the expert skills that fit |
+| [hermes-parity-rs](https://github.com/Lobotomy-Labs/hermes-parity-rs) | parity agent group: capability snapshot, parity matrix across every Hermes version, per-version builder agents, check/build/release, timer |
+| [hermes-backup-rs](https://github.com/Lobotomy-Labs/hermes-backup-rs) | profile backup, verify and restore |
+| [skill-review-rs](https://github.com/Lobotomy-Labs/skill-review-rs) | skill revision review, approve, rollback, protect |
+| [gateway-trust-rs](https://github.com/Lobotomy-Labs/gateway-trust-rs) | gateway TLS pinning and credential hygiene audit |
+| [context-meter-rs](https://github.com/Lobotomy-Labs/context-meter-rs) | chat context usage estimate and compaction planner |
 
-- **How it works together:** [HOW-IT-WORKS.md](https://github.com/Hermes-cli-rs/hermes-stack/blob/main/HOW-IT-WORKS.md)
-- **Stack manifest:** [stack.json](https://github.com/Hermes-cli-rs/hermes-stack/blob/main/stack.json) · stack version `0.5.0` · this part `hermes-tui-rs` (commit record lives in stack.json, not here: a part README citing its own commit hash can never be committed in sync)
-- **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/Hermes-cli-rs/hermes-stack/blob/main/POSITIONING.md)
+- **How it works together:** [HOW-IT-WORKS.md](https://github.com/Lobotomy-Labs/hermes-stack/blob/main/HOW-IT-WORKS.md)
+- **Stack manifest:** [stack.json](https://github.com/Lobotomy-Labs/hermes-stack/blob/main/stack.json) · stack version `0.5.0` · this part `hermes-tui-rs` (commit record lives in stack.json, not here: a part README citing its own commit hash can never be committed in sync)
+- **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/Lobotomy-Labs/hermes-stack/blob/main/POSITIONING.md)
 <!-- STACK:AUTO:END stack -->
 
 ## About
@@ -293,7 +293,7 @@ Thank you to everyone whose work this part stands on.
 
 - **Rust, Cargo, clippy and rustfmt** — the Rust Project Developers and contributors (rust-lang.org); everything here is Rust.
 - [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) — the Hermes Agent gateway, CLI, protocol and docs this part plugs into; thank you to Nous Research and every Hermes contributor.
-- [Hermes-cli-rs/hermes-stack](https://github.com/Hermes-cli-rs/hermes-stack) — the umbrella manifest, install order and stack contract this part lives in; thank you, Hunter.
+- [Lobotomy-Labs/hermes-stack](https://github.com/Lobotomy-Labs/hermes-stack) — the umbrella manifest, install order and stack contract this part lives in; thank you, Hunter.
 
 **Direct dependencies** (`Cargo.toml`; versions from `Cargo.lock`)
 
