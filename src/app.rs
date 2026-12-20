@@ -17,6 +17,7 @@ use crate::mentions::{self, MentionLimits};
 use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
 use crate::stack::StackState;
+use crate::style::{WRITING_STYLES, WritingStyle};
 use crate::theme::Theme;
 
 /// In-chat command help, shown by `/help`.
@@ -29,6 +30,8 @@ pub const COMMAND_HELP: &str = "\
 /resume <id|latest> resume a session on the next message
 /stack             toggle the stack health panel
 /mode [chat|plan|build|auto]  show or set the agent mode for this session
+/style [concise|balanced|creative|formal|technical|academic|playful|persuasive|custom <text>|-]
+                   show or set the writing style for this session (`-` resets to balanced)
 /approve [once|session|always|deny|<answer>]  answer a pending approval or clarify card
 /reasoning [on|off]  show or hide reasoning events in the chat
 /errors [fix <id>|status]  report Hermes errors via errfix (list, fix one, job status)
@@ -162,6 +165,8 @@ pub struct AppConfig {
     pub model_label: String,
     /// Agent mode for this session.
     pub mode: AgentMode,
+    /// Writing style for this session.
+    pub style: WritingStyle,
     /// Working directory for the child process and `@file` paths.
     pub cwd: PathBuf,
     /// Path or name of the `hermes` binary.
@@ -545,6 +550,10 @@ pub struct App {
     initial_model_label: String,
     /// Agent mode for this session (`/mode`).
     pub mode: AgentMode,
+    /// Writing style for this session (`/style`).
+    pub style: WritingStyle,
+    /// Free-text description used when the style is `custom`.
+    pub style_custom: String,
     /// A turn is running.
     pub running: bool,
     /// The last turn reported a `result` event.
@@ -601,6 +610,7 @@ impl App {
         let model_label = config.model_label.clone();
         let initial_model_label = model_label.clone();
         let mode = config.mode;
+        let style = config.style;
         let resume_target = config.resume.clone();
         let mut app = Self {
             profile,
@@ -610,6 +620,8 @@ impl App {
             model_label,
             initial_model_label,
             mode,
+            style,
+            style_custom: String::new(),
             config,
             theme,
             home,
@@ -703,6 +715,7 @@ impl App {
                 let prompt = mentions::expand_mentions(&self.config.cwd, &text, MentionLimits::default());
                 let effective = self.mode.resolve_turn(&text);
                 let prompt = effective.apply_directive(&prompt);
+                let prompt = self.style.apply_directive(&self.style_custom, &prompt);
                 self.start_turn(&prompt);
             }
             SubmitAction::Command(action) => {
@@ -817,6 +830,7 @@ impl App {
                     }
                 }
             }
+            CommandAction::Style(arg) => self.style_command(&arg),
             CommandAction::Approve(arg) => {
                 if arg.is_empty() {
                     let text = match self.pending_card() {
@@ -893,6 +907,52 @@ impl App {
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
+        }
+    }
+
+    /// `/style`: show, set, reset or customize the writing style.
+    fn style_command(&mut self, arg: &str) {
+        let arg = arg.trim();
+        if arg.is_empty() {
+            let custom = if self.style == WritingStyle::Custom && !self.style_custom.is_empty() {
+                format!(" · custom: \"{}\"", self.style_custom)
+            } else {
+                String::new()
+            };
+            self.blocks.push(Block::Info(format!(
+                "writing style: {} · {}{} · styles: {}",
+                self.style.as_str(),
+                self.style.hint(),
+                custom,
+                WRITING_STYLES.join(", ")
+            )));
+            return;
+        }
+        if arg == "-" {
+            self.style = WritingStyle::Balanced;
+            self.blocks.push(Block::Info(format!("writing style → balanced · {}", WritingStyle::Balanced.hint())));
+            return;
+        }
+        let mut parts = arg.splitn(2, char::is_whitespace);
+        let name = parts.next().unwrap_or("");
+        let rest = parts.next().map(str::trim).unwrap_or("");
+        match WritingStyle::parse(name) {
+            Some(WritingStyle::Custom) => {
+                if !rest.is_empty() {
+                    self.style_custom = rest.to_string();
+                }
+                if self.style_custom.is_empty() {
+                    self.blocks.push(Block::Error("usage: /style custom <description>".to_string()));
+                    return;
+                }
+                self.style = WritingStyle::Custom;
+                self.blocks.push(Block::Info(format!("writing style → custom · \"{}\"", self.style_custom)));
+            }
+            Some(style) => {
+                self.style = style;
+                self.blocks.push(Block::Info(format!("writing style → {} · {}", style.as_str(), style.hint())));
+            }
+            None => self.blocks.push(Block::Error(format!("usage: /style [{}]", WRITING_STYLES.join("|")))),
         }
     }
 
@@ -1482,6 +1542,7 @@ mod tests {
             model: None,
             model_label: "profile-default-model".to_string(),
             mode: AgentMode::Build,
+            style: WritingStyle::Balanced,
             cwd: home.to_path_buf(),
             hermes: PathBuf::from("/nonexistent/hermes-does-not-exist"),
             resume: None,
@@ -1590,6 +1651,7 @@ mod tests {
             model: None,
             model_label: "m".to_string(),
             mode: AgentMode::Build,
+            style: WritingStyle::Balanced,
             cwd: home.to_path_buf(),
             hermes: PathBuf::from("hermes"),
             resume: None,
@@ -1667,6 +1729,38 @@ mod tests {
         app.input.set_text("/resume latest".to_string());
         app.submit();
         assert_eq!(app.resume_target.as_deref(), Some("latest"));
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn style_command_shows_sets_resets_and_customizes() {
+        let home = scratch("style");
+        let mut app = app_with(&home);
+        assert_eq!(app.style, WritingStyle::Balanced);
+        app.input.set_text("/style".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("writing style: balanced")));
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("concise, balanced")));
+        app.input.set_text("/style concise".to_string());
+        app.submit();
+        assert_eq!(app.style, WritingStyle::Concise);
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("writing style → concise")));
+        app.input.set_text("/style bogus".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Error(e)) if e.contains("usage: /style")));
+        assert_eq!(app.style, WritingStyle::Concise);
+        app.input.set_text("/style custom terse, no emoji".to_string());
+        app.submit();
+        assert_eq!(app.style, WritingStyle::Custom);
+        assert_eq!(app.style_custom, "terse, no emoji");
+        app.input.set_text("/style".to_string());
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("writing style: custom")));
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("terse, no emoji")));
+        app.input.set_text("/style -".to_string());
+        app.submit();
+        assert_eq!(app.style, WritingStyle::Balanced);
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("writing style → balanced")));
         let _ = fs::remove_dir_all(&home);
     }
 

@@ -75,6 +75,7 @@ fn main() -> ExitCode {
         model: args.model,
         model_label,
         mode: args.mode,
+        style: args.style,
         cwd: args.cwd,
         hermes: hermes_bin,
         resume: args.resume,

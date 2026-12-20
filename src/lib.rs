@@ -20,6 +20,7 @@ pub mod mentions;
 pub mod mode;
 pub mod sessions;
 pub mod stack;
+pub mod style;
 pub mod theme;
 pub mod ui;
 

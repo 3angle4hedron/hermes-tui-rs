@@ -122,6 +122,7 @@ fn main() {
         model: None,
         model_label: model,
         mode: hermes_tui::mode::AgentMode::Build,
+        style: hermes_tui::style::WritingStyle::Balanced,
         cwd: root,
         hermes: PathBuf::from("hermes"),
         resume: None,

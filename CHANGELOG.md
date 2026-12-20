@@ -5,6 +5,12 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Writing style picker (`/style`).** `/style [concise|balanced|creative|formal|technical|academic|playful|persuasive|custom <text>|-]`
+  shows or sets the session writing style (default balanced), shown in the header and status bar
+  when non-default. Each turn carries the matching style directive; `custom` takes free text and
+  `-` resets to balanced. New `--style <name>` CLI flag; `/style` in `COMMAND_HELP`, dispatch
+  (Rust twin and Rattle core), conformance vectors and differential sweep; PTY test drives the
+  command.
 - **Agent mode picker (`/mode`).** `/mode [chat|plan|build|auto]` shows or sets the session agent
   mode (default build), shown in the header and status bar. Each turn carries the matching mode
   directive; `auto` resolves each message locally to chat, plan or build like the desktop picker.

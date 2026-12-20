@@ -42,6 +42,7 @@ const VERBS: &[&str] = &[
     "/resume",
     "/stack",
     "/mode",
+    "/style",
     "/errors",
     "/sessions",
     "/nope",
@@ -182,7 +183,8 @@ fn build_case(rng: &mut Rng, case: usize) -> (bool, bool, String) {
         if rng.below(3) == 0 { format!("{}{joined}", random_ws(rng)) } else { joined }
     } else if roll < 94 {
         // known verb + random arg characters
-        let verb = rng.pick(&["/profile", "/model", "/mode", "/resume", "/errors fix", "/errors report", "/x"]);
+        let verb =
+            rng.pick(&["/profile", "/model", "/mode", "/style", "/resume", "/errors fix", "/errors report", "/x"]);
         format!("{verb}{}{}", random_ws(rng), random_chars(rng, 12))
     } else {
         // raw noise from the ASCII pool

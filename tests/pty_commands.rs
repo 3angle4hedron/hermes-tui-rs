@@ -299,3 +299,67 @@ fn pty_mode_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pty_style_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("style");
+    let home = dir.join("home");
+    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/style", Duration::from_millis(700));
+        send(&mut stdin, "/style concise", Duration::from_millis(700));
+        send(&mut stdin, "/style", Duration::from_millis(700));
+        send(&mut stdin, "/style custom terse no emoji", Duration::from_millis(700));
+        send(&mut stdin, "/style bogus", Duration::from_millis(700));
+        send(&mut stdin, "/style -", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(seen.contains("/style [concise|balanced|creative"), "help lists /style:\n{seen}");
+    assert!(seen.contains("writing style → concise"), "/style concise sets the style:\n{seen}");
+    assert!(seen.contains("Short, direct answers"), "style hint shown:\n{seen}");
+    assert!(seen.contains("writing style → custom"), "/style custom sets custom text:\n{seen}");
+    assert!(seen.contains("usage: /style [concise|balanced"), "bad style rejected:\n{seen}");
+    assert!(seen.contains("writing style → balanced"), "/style - resets to balanced:\n{seen}");
+    assert!(
+        seen.contains("style concise") || seen.contains("style balanced"),
+        "header/status shows the style:\n{seen}"
+    );
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

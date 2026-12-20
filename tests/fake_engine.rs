@@ -35,6 +35,7 @@ fn app_for(dir: &Path, script: &Path) -> App {
         model: None,
         model_label: "fake".to_string(),
         mode: AgentMode::Build,
+        style: hermes_tui::style::WritingStyle::Balanced,
         cwd: dir.to_path_buf(),
         hermes: script.to_path_buf(),
         resume: None,

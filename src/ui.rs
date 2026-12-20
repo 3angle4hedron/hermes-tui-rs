@@ -69,7 +69,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 fn draw_header(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
     let muted = Style::default().fg(theme.muted).bg(theme.header_bg);
     let badge = Style::default().fg(theme.bg).bg(theme.accent).add_modifier(Modifier::BOLD);
-    let left = Line::from(vec![
+    let mut header_spans = vec![
         Span::styled(" hermes-tui ", badge),
         Span::styled(" profile ", muted),
         Span::styled(
@@ -83,9 +83,18 @@ fn draw_header(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
             app.mode.as_str(),
             Style::default().fg(theme.accent).bg(theme.header_bg).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" · cwd ", muted),
-        Span::styled(short_path(app.cwd(), &app.home), Style::default().fg(theme.fg).bg(theme.header_bg)),
-    ]);
+    ];
+    if app.style != crate::style::WritingStyle::Balanced {
+        header_spans.push(Span::styled(" · style ", muted));
+        header_spans.push(Span::styled(
+            app.style.as_str(),
+            Style::default().fg(theme.accent).bg(theme.header_bg).add_modifier(Modifier::BOLD),
+        ));
+    }
+    header_spans.push(Span::styled(" · cwd ", muted));
+    header_spans
+        .push(Span::styled(short_path(app.cwd(), &app.home), Style::default().fg(theme.fg).bg(theme.header_bg)));
+    let left = Line::from(header_spans);
 
     let cols = Layout::default()
         .direction(Direction::Horizontal)
@@ -200,7 +209,20 @@ fn draw_status(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
             app.cost_usd.map(fmt_cost).unwrap_or_else(|| "—".to_string()),
             Style::default().fg(cost_color).bg(theme.status_bg),
         ),
-        Span::styled(format!("  {} · {} · mode {}", app.profile, app.model_label, app.mode.as_str()), muted),
+        Span::styled(
+            if app.style == crate::style::WritingStyle::Balanced {
+                format!("  {} · {} · mode {}", app.profile, app.model_label, app.mode.as_str())
+            } else {
+                format!(
+                    "  {} · {} · mode {} · style {}",
+                    app.profile,
+                    app.model_label,
+                    app.mode.as_str(),
+                    app.style.as_str()
+                )
+            },
+            muted,
+        ),
     ]);
     let cols = Layout::default()
         .direction(Direction::Horizontal)
@@ -568,6 +590,7 @@ mod tests {
             model: None,
             model_label: "deepseek/flash".to_string(),
             mode: AgentMode::Build,
+            style: crate::style::WritingStyle::Balanced,
             cwd: PathBuf::from("/home/demo/work"),
             hermes: PathBuf::from("hermes"),
             resume: None,

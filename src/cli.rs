@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use crate::mode::{AGENT_MODES, AgentMode};
+use crate::style::{WRITING_STYLES, WritingStyle};
 use crate::theme::DEFAULT_THEME;
 
 /// Parsed command line.
@@ -16,6 +17,8 @@ pub struct Args {
     pub model: Option<String>,
     /// Agent mode for this session (chat | plan | build | auto).
     pub mode: AgentMode,
+    /// Writing style for this session (concise | ... | custom).
+    pub style: WritingStyle,
     /// Working directory for the chat and `@file` paths.
     pub cwd: PathBuf,
     /// `hermes` binary path or name.
@@ -54,6 +57,8 @@ OPTIONS:
         --resume <ID>      Resume a session id, or \"latest\", on the first message
     -m, --model <ID>       Model override passed to `hermes chat --model`
         --mode <NAME>      Agent mode: chat, plan, build (default), auto
+        --style <NAME>     Writing style: concise, balanced (default), creative, formal, technical,
+                           academic, playful, persuasive, custom
         --cwd <DIR>        Working directory for chat and @file paths (default: current directory)
         --hermes <PATH>    Path to the hermes binary (default: $HERMES_BIN or \"hermes\" on PATH)
         --theme <NAME>     Theme: midnight (default), ember, paper
@@ -86,6 +91,7 @@ where
     let mut resume: Option<String> = None;
     let mut model: Option<String> = None;
     let mut mode: Option<AgentMode> = None;
+    let mut style: Option<WritingStyle> = None;
     let mut cwd: Option<PathBuf> = None;
     let mut hermes: Option<PathBuf> = None;
     let mut no_stack = false;
@@ -127,6 +133,15 @@ where
                     }
                 }
             }
+            "--style" => {
+                let value = take_value(&flag)?;
+                match WritingStyle::parse(&value) {
+                    Some(s) => style = Some(s),
+                    None => {
+                        return Err(format!("unknown writing style: {value} (expected {})", WRITING_STYLES.join("|")));
+                    }
+                }
+            }
             "--cwd" => cwd = Some(PathBuf::from(take_value(&flag)?)),
             "--hermes" => hermes = Some(PathBuf::from(take_value(&flag)?)),
             "--theme" => theme = Some(take_value(&flag)?),
@@ -160,6 +175,7 @@ where
         resume,
         model,
         mode: mode.unwrap_or_default(),
+        style: style.unwrap_or_default(),
         cwd,
         hermes,
         no_stack,
@@ -194,6 +210,7 @@ mod tests {
         assert_eq!(a.theme, "midnight");
         assert_eq!(a.hermes, PathBuf::from("hermes"));
         assert_eq!(a.mode, AgentMode::Build);
+        assert_eq!(a.style, WritingStyle::Balanced);
     }
 
     #[test]
@@ -213,6 +230,8 @@ mod tests {
             "ember",
             "--mode",
             "plan",
+            "--style",
+            "concise",
             "--no-stack",
         ]);
         assert_eq!(a.profile, "dev");
@@ -222,6 +241,7 @@ mod tests {
         assert_eq!(a.hermes, PathBuf::from("/opt/hermes"));
         assert_eq!(a.theme, "ember");
         assert_eq!(a.mode, AgentMode::Plan);
+        assert_eq!(a.style, WritingStyle::Concise);
         assert!(a.no_stack);
     }
 
@@ -230,6 +250,13 @@ mod tests {
         let err = parse_args(args(&["--mode", "turbo"])).unwrap_err();
         assert!(err.contains("unknown agent mode: turbo"), "{err}");
         assert_eq!(run(&["--mode=auto"]).mode, AgentMode::Auto);
+    }
+
+    #[test]
+    fn style_flag_rejects_unknown_word() {
+        let err = parse_args(args(&["--style", "bogus"])).unwrap_err();
+        assert!(err.contains("unknown writing style: bogus"), "{err}");
+        assert_eq!(run(&["--style=persuasive"]).style, WritingStyle::Persuasive);
     }
 
     #[test]
@@ -266,6 +293,7 @@ mod tests {
             "--resume",
             "--model",
             "--mode",
+            "--style",
             "--cwd",
             "--hermes",
             "--no-stack",

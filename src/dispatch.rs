@@ -9,7 +9,8 @@
 //! The decision is the mode-transition verdict (ignore / busy notice / proceed)
 //! and the command-line parse of a submitted input line: `/help`, `/quit`,
 //! `/exit`, `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`,
-//! `/stack`, `/mode [chat|plan|build|auto]`, `/approve [once|session|always|deny|<answer>]`,
+//! `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`,
+//! `/approve [once|session|always|deny|<answer>]`,
 //! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`, a plain
 //! message, or an unknown command. Executing the action stays in `app.rs`.
 
@@ -47,6 +48,8 @@ pub enum CommandAction {
     StackToggle,
     /// `/mode [chat|plan|build|auto]`: show or set the session agent mode.
     Mode(String),
+    /// `/style [<name>|custom <text>|-]`: show or set the session writing style.
+    Style(String),
     /// `/approve [choice|answer]`: list or answer the pending approval/clarify card.
     Approve(String),
     /// `/reasoning [on|off]`: show or hide reasoning blocks.
@@ -142,6 +145,7 @@ fn parse_command(text: &str) -> CommandAction {
         }
         "/stack" => CommandAction::StackToggle,
         "/mode" => CommandAction::Mode(arg.to_string()),
+        "/style" => CommandAction::Style(arg.to_string()),
         "/approve" => CommandAction::Approve(arg.to_string()),
         "/reasoning" => CommandAction::Reasoning(arg.to_string()),
         "/errors" => {
@@ -283,6 +287,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push_str(&hex_encode(t));
                 out.push('\n');
             }
+            CommandAction::Style(t) => {
+                out.push_str("CMD STYLE ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Approve(t) => {
                 out.push_str("CMD APPROVE ");
                 out.push_str(&hex_encode(t));
@@ -359,6 +368,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         CommandAction::StackToggle
     } else if let Some(rest) = line.strip_prefix("CMD MODE ") {
         hex_action(rest, CommandAction::Mode)?
+    } else if let Some(rest) = line.strip_prefix("CMD STYLE ") {
+        hex_action(rest, CommandAction::Style)?
     } else if let Some(rest) = line.strip_prefix("CMD APPROVE ") {
         hex_action(rest, CommandAction::Approve)?
     } else if let Some(rest) = line.strip_prefix("CMD REASONING ") {
@@ -528,6 +539,11 @@ mod tests {
         );
         assert_eq!(twin_decide(false, false, "/mode"), SubmitAction::Command(CommandAction::Mode(String::new())));
         assert_eq!(
+            twin_decide(false, false, "/style concise"),
+            SubmitAction::Command(CommandAction::Style("concise".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/style"), SubmitAction::Command(CommandAction::Style(String::new())));
+        assert_eq!(
             twin_decide(false, false, "/approve once"),
             SubmitAction::Command(CommandAction::Approve("once".to_string()))
         );
@@ -565,6 +581,8 @@ mod tests {
             SubmitAction::Command(CommandAction::Approve("once".to_string())),
             SubmitAction::Command(CommandAction::Mode("auto".to_string())),
             SubmitAction::Command(CommandAction::Mode(String::new())),
+            SubmitAction::Command(CommandAction::Style("custom terse, no emoji".to_string())),
+            SubmitAction::Command(CommandAction::Style(String::new())),
             SubmitAction::Command(CommandAction::Reasoning("off".to_string())),
             SubmitAction::Command(CommandAction::Sessions("branch feature".to_string())),
             SubmitAction::Command(CommandAction::Sessions(String::new())),

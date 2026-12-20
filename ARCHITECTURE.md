@@ -8,12 +8,13 @@ the child's stdout/stderr, and one worker thread per refresh measures the stack.
 src/
   main.rs      CLI dispatch, terminal setup/teardown, event loop (40 ms poll)
   lib.rs       module exports and VERSION
-  cli.rs       hand-rolled argv parser (--profile, --resume, --model, --mode, --cwd, --hermes, --theme, --no-stack)
+  cli.rs       hand-rolled argv parser (--profile, --resume, --model, --mode, --style, --cwd, --hermes, --theme, --no-stack)
   engine.rs    spawns `hermes`, builds argv, reader threads, process-group kill
   event.rs     stream-json parser (`Event`, `Tokens`) and stderr session_id fallback
   app.rs       App state, Block transcript, Input editor, history, commands, @path Tab cycle
   mentions.rs  @path completion and bounded prompt expansion
   mode.rs      agent modes (chat | plan | build | auto), per-turn AUTO resolution, directives
+  style.rs     writing styles (concise … custom), directives, custom free text
   markdown.rs  Markdown -> ratatui Lines, inline spans, code highlighter, word wrap
   stack.rs     HTTP /health probe, bounded CLI runner, littlebit/free-council parsers, StackState
   theme.rs     three built-in palettes

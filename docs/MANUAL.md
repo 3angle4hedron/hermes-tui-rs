@@ -42,6 +42,7 @@ child's process group. `/quit` exits; Ctrl-C on empty input also exits.
 | `--resume` | id or `latest` | none | session resumed by the first message (passed as `--resume`) |
 | `-m`, `--model` | model id | profile's `model.default` | passed to `hermes chat --model`; `/model` changes it live |
 | `--mode` | `chat` \| `plan` \| `build` \| `auto` | `build` | session agent mode; `/mode` changes it live |
+| `--style` | `concise` \| `balanced` \| `creative` \| `formal` \| `technical` \| `academic` \| `playful` \| `persuasive` \| `custom` | `balanced` | session writing style; `/style` changes it live |
 | `--cwd` | directory | current directory | child working directory and base for `@file` paths |
 | `--hermes` | path or name | `$HERMES_BIN` or `hermes` | engine binary; resolved on `PATH` when bare |
 | `--theme` | `midnight` \| `ember` \| `paper` | `midnight` | colour palette |
@@ -142,6 +143,10 @@ says the turn is still running. Submit after the turn finishes.
 | `/stack` | toggle the stack panel; enabling it starts a fresh measurement |
 | `/mode` | show the session agent mode and the available modes |
 | `/mode chat\|plan\|build\|auto` | set the session agent mode; each turn carries the matching mode directive (`auto` resolves each message to chat, plan or build) |
+| `/style` | show the session writing style and the available styles |
+| `/style <name>` | set the session writing style; each turn carries the matching style directive |
+| `/style custom <text>` | set a custom writing style from your own description |
+| `/style -` | reset the writing style to balanced |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

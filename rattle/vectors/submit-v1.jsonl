@@ -189,3 +189,13 @@
 {"name":"mode-padded","running":false,"busy":false,"input":"  /mode   plan  ","expect":{"kind":"CMD_MODE","arg":"plan"}}
 {"name":"mode-unknown-word","running":false,"busy":false,"input":"/mode bogus","expect":{"kind":"CMD_MODE","arg":"bogus"}}
 {"name":"mode-busy","running":true,"busy":false,"input":"/mode plan","expect":{"kind":"BUSY"}}
+{"name":"style-bare","running":false,"busy":false,"input":"/style","expect":{"kind":"CMD_STYLE","arg":""}}
+{"name":"style-spaces","running":false,"busy":false,"input":"/style  ","expect":{"kind":"CMD_STYLE","arg":""}}
+{"name":"style-concise","running":false,"busy":false,"input":"/style concise","expect":{"kind":"CMD_STYLE","arg":"concise"}}
+{"name":"style-padded","running":false,"busy":false,"input":"  /style   formal  ","expect":{"kind":"CMD_STYLE","arg":"formal"}}
+{"name":"style-tab","running":false,"busy":false,"input":"/style\ttechnical","expect":{"kind":"CMD_STYLE","arg":"technical"}}
+{"name":"style-dash","running":false,"busy":false,"input":"/style -","expect":{"kind":"CMD_STYLE","arg":"-"}}
+{"name":"style-custom","running":false,"busy":false,"input":"/style custom terse, no emoji","expect":{"kind":"CMD_STYLE","arg":"custom terse, no emoji"}}
+{"name":"style-custom-padded","running":false,"busy":false,"input":"/style   custom   short lines  ","expect":{"kind":"CMD_STYLE","arg":"custom   short lines"}}
+{"name":"style-unknown","running":false,"busy":false,"input":"/style bogus","expect":{"kind":"CMD_STYLE","arg":"bogus"}}
+{"name":"style-unicode","running":false,"busy":false,"input":"/style café","expect":{"kind":"CMD_STYLE","arg":"café"}}
