@@ -26,8 +26,8 @@ the trimmed argument on whitespace: no token lists, `status` or `jobs` reports
 jobs, `fix <id>` fixes, `report <id>` reports, anything else is usage. `/sessions`
 keeps its trimmed argument verbatim (the app parses the verb and arguments). `/usage`
 does the same for the command center (`overview`, `analytics`, `insights`, `pause`,
-`resume`); `/spend` and `/starmap` do the same for the spend report and the
-skills/memory/agents graph. Any other verb is an unknown command. Neither execution (block updates, engine spawn,
+`resume`); `/spend`, `/starmap` and `/import` do the same for the spend report, the
+skills/memory/agents graph and the Claude Code / Codex session importer. Any other verb is an unknown command. Neither execution (block updates, engine spawn,
 profile listing, errfix calls, screen) nor the busy notice text is part of the
 wire.
 

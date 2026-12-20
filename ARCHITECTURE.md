@@ -196,5 +196,10 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
   memory notes (`memories/MEMORY.md`, `USER.md`) — with `related_skills`, ownership and
   lexical skill↔memory edges; no gateway or plugin. Views: `all` (ASCII ring map +
   clusters), `agents`, `skills`, `memory`, `links`, each with an optional filter query.
+  `/import` reads Claude Code (`~/.claude/projects/*/*.jsonl`, `CLAUDE_CONFIG_DIR`) and
+  Codex CLI (`~/.codex/sessions/**/rollout-*.jsonl`, `CODEX_HOME`) logs natively in
+  `src/import.rs`; listing and preview are dry-run and `--apply` is the only write path,
+  inserting the session and turns into the profile's `state.db` with
+  `origin_json.imported_from` provenance and re-import detection.
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.
