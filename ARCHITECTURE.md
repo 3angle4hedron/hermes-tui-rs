@@ -184,6 +184,8 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
 - The TUI owns no model credentials and no telemetry. Hermes owns sessions, config, keys and
   tools; `/sessions` shells to `hermes sessions` for list/rename/delete/export and reads/writes
   the profile's `state.db` directly (with `rusqlite`) for search, branch and undo, which have
-  no CLI verb.
+  no CLI verb. `/usage` is the command center: it reads/writes the ESTOP sentinel
+  (`$HERMES_HOME/ESTOP`) for pause/resume and aggregates `state.db` read-only for usage
+  analytics and insights.
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

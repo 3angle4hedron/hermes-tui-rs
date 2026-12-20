@@ -5,6 +5,14 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Command center (`/usage`).** `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`
+  shows the live session next to the pause state and stored usage totals; `pause` writes the same
+  ESTOP sentinel as `hermes pause` (`$HERMES_HOME/ESTOP` with `{"reason", "engaged_at"}`) and
+  `resume` lifts it; `analytics` and `insights` aggregate the profile's `state.db` directly with
+  `rusqlite` (sessions, messages, tool calls, input/output/reasoning/cache tokens, estimated cost,
+  per-model and per-day breakdowns, busiest day, top model, pace, cache hit share, costliest
+  session). In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance vectors and
+  differential sweep; PTY test drives every verb.
 - **Writing style picker (`/style`).** `/style [concise|balanced|creative|formal|technical|academic|playful|persuasive|custom <text>|-]`
   shows or sets the session writing style (default balanced), shown in the header and status bar
   when non-default. Each turn carries the matching style directive; `custom` takes free text and

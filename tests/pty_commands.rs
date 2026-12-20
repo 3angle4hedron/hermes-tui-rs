@@ -26,10 +26,21 @@ fn strip_ansi(input: &str) -> String {
             match chars.peek() {
                 Some('[') => {
                     chars.next();
+                    let mut param = String::new();
                     for ch in chars.by_ref() {
                         if ('@'..='~').contains(&ch) {
+                            // Cursor-forward (CSI n C) skips characters and a cursor jump
+                            // (CSI r;c H, CSI n G) lands on a new cell: keep a space at
+                            // each boundary so redrawn cells never glue two words together.
+                            if ch == 'C' {
+                                let n = param.parse::<usize>().unwrap_or(1).clamp(1, 200);
+                                out.push_str(&" ".repeat(n));
+                            } else if matches!(ch, 'H' | 'f' | 'G' | 'd') {
+                                out.push(' ');
+                            }
                             break;
                         }
+                        param.push(ch);
                     }
                 }
                 Some(']') => {
@@ -359,6 +370,102 @@ fn pty_style_command() {
         seen.contains("style concise") || seen.contains("style balanced"),
         "header/status shows the style:\n{seen}"
     );
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pty_usage_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("usage");
+    let home = dir.join("home");
+    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    // A small session store so the command center has real numbers to report.
+    let db = home.join(".hermes").join("state.db");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE sessions (
+            id TEXT PRIMARY KEY, source TEXT, model TEXT, started_at REAL NOT NULL, title TEXT,
+            last_activity_at REAL, message_count INTEGER DEFAULT 0, tool_call_count INTEGER DEFAULT 0,
+            input_tokens INTEGER DEFAULT 0, output_tokens INTEGER DEFAULT 0,
+            cache_read_tokens INTEGER DEFAULT 0, cache_write_tokens INTEGER DEFAULT 0,
+            reasoning_tokens INTEGER DEFAULT 0, estimated_cost_usd REAL, actual_cost_usd REAL,
+            hidden INTEGER DEFAULT 0);
+         INSERT INTO sessions (id, source, model, started_at, title, last_activity_at,
+            message_count, tool_call_count, input_tokens, output_tokens, estimated_cost_usd)
+            VALUES ('s-pty', 'cli', 'model-a', CAST(strftime('%s', 'now') AS REAL), 'pty chat',
+                    CAST(strftime('%s', 'now') AS REAL), 3, 1, 1200, 300, 0.05);",
+    )
+    .unwrap();
+    drop(conn);
+
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 40 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/usage", Duration::from_millis(700));
+        send(&mut stdin, "/usage analytics 7", Duration::from_millis(700));
+        send(&mut stdin, "/usage insights 7", Duration::from_millis(700));
+        send(&mut stdin, "/usage pause maintenance", Duration::from_millis(700));
+        send(&mut stdin, "/usage", Duration::from_millis(700));
+        send(&mut stdin, "/usage resume", Duration::from_millis(700));
+        send(&mut stdin, "/usage bogus", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(
+        seen.contains("/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]"),
+        "help lists /usage:\n{seen}"
+    );
+    assert!(seen.contains("command center · profile default · ready"), "/usage shows the overview:\n{seen}");
+    assert!(seen.contains("pause: off"), "overview reports the pause state:\n{seen}");
+    assert!(
+        seen.contains("usage (30d): 1 session(s) · 3 messages · 1,500 tokens"),
+        "overview shows stored usage:\n{seen}"
+    );
+    assert!(
+        seen.contains("usage analytics · profile default · last 7 days"),
+        "/usage analytics prints totals:\n{seen}"
+    );
+    assert!(seen.contains("tokens 1,500"), "analytics shows the token total:\n{seen}");
+    assert!(seen.contains("top model model-a · 100% of tokens"), "/usage insights names the top model:\n{seen}");
+    assert!(seen.contains("pause engaged"), "/usage pause engages:\n{seen}");
+    assert!(seen.contains("pause: ENGAGED"), "overview shows the engaged pause:\n{seen}");
+    assert!(seen.contains("reason \"maintenance\""), "overview shows the pause reason:\n{seen}");
+    assert!(seen.contains("pause lifted"), "/usage resume lifts the pause:\n{seen}");
+    assert!(seen.contains("unknown /usage verb bogus"), "bad verb rejected:\n{seen}");
+    assert!(!home.join(".hermes").join("ESTOP").exists(), "resume removed the ESTOP sentinel");
     assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
 
     let _ = fs::remove_dir_all(&dir);

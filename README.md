@@ -129,7 +129,8 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
   Every check runs on a worker thread with a hard timeout, so a dead hub never stalls the UI.
 - **Three themes** — `midnight` (default), `ember`, `paper`.
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
-  `/resume <id|latest>`, `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`.
+  `/resume <id|latest>`, `/sessions [verb]`, `/usage [verb]` (command center),
+  `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`.
 
 ## Stack
 
@@ -230,6 +231,7 @@ the whole UI with no network.
 | `/style [concise\|balanced\|creative\|formal\|technical\|academic\|playful\|persuasive\|custom <text>\|-]` | show or set the session writing style; the matching directive rides each turn (`-` resets to balanced, `custom` takes free text) |
 | `/approve [once\|session\|always\|deny\|<answer>]` | list a pending approval/clarify card, or answer it and send the decision back on the session |
 | `/reasoning [on\|off]` | show or hide `thinking ›` reasoning blocks |
+| `/usage [overview\|analytics [days]\|insights [days]\|pause [reason]\|resume]` | command center: live session + pause state + stored usage overview, pause/resume via the ESTOP sentinel, token/cost/model/day analytics and derived insights from `state.db` |
 
 CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).

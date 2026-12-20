@@ -147,6 +147,11 @@ says the turn is still running. Submit after the turn finishes.
 | `/style <name>` | set the session writing style; each turn carries the matching style directive |
 | `/style custom <text>` | set a custom writing style from your own description |
 | `/style -` | reset the writing style to balanced |
+| `/usage` or `/usage overview` | command center: live session, pause state, stored usage totals (30 days) |
+| `/usage analytics [days]` | token, cost, model and per-day totals from the profile's `state.db` (default 30 days) |
+| `/usage insights [days]` | derived highlights: busiest day, top model, pace, average session, cache hit share, costliest session |
+| `/usage pause [reason]` | engage the global emergency stop (`$HERMES_HOME/ESTOP`), like `hermes pause` |
+| `/usage resume` | lift the emergency stop and remove the sentinel |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

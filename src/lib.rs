@@ -23,6 +23,7 @@ pub mod stack;
 pub mod style;
 pub mod theme;
 pub mod ui;
+pub mod usage;
 
 /// Crate version, from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

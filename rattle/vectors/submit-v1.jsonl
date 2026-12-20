@@ -181,6 +181,14 @@
 {"name": "sessions-branch", "running": false, "busy": false, "input": "/sessions branch feature", "expect": {"kind": "CMD_SESSIONS", "arg": "branch feature"}}
 {"name": "sessions-padded", "running": false, "busy": false, "input": "  /sessions  undo  2  ", "expect": {"kind": "CMD_SESSIONS", "arg": "undo  2"}}
 {"name": "sessions-running-busy", "running": true, "busy": false, "input": "/sessions list", "expect": {"kind": "BUSY"}}
+{"name": "usage-bare", "running": false, "busy": false, "input": "/usage", "expect": {"kind": "CMD_USAGE", "arg": ""}}
+{"name": "usage-overview", "running": false, "busy": false, "input": "/usage overview", "expect": {"kind": "CMD_USAGE", "arg": "overview"}}
+{"name": "usage-analytics", "running": false, "busy": false, "input": "/usage analytics 7", "expect": {"kind": "CMD_USAGE", "arg": "analytics 7"}}
+{"name": "usage-insights", "running": false, "busy": false, "input": "/usage insights", "expect": {"kind": "CMD_USAGE", "arg": "insights"}}
+{"name": "usage-pause", "running": false, "busy": false, "input": "/usage pause deploy freeze", "expect": {"kind": "CMD_USAGE", "arg": "pause deploy freeze"}}
+{"name": "usage-resume", "running": false, "busy": false, "input": "/usage resume", "expect": {"kind": "CMD_USAGE", "arg": "resume"}}
+{"name": "usage-padded", "running": false, "busy": false, "input": "  /usage  analytics  14  ", "expect": {"kind": "CMD_USAGE", "arg": "analytics  14"}}
+{"name": "usage-running-busy", "running": true, "busy": false, "input": "/usage analytics", "expect": {"kind": "BUSY"}}
 {"name":"mode-show","running":false,"busy":false,"input":"/mode","expect":{"kind":"CMD_MODE","arg":""}}
 {"name":"mode-chat","running":false,"busy":false,"input":"/mode chat","expect":{"kind":"CMD_MODE","arg":"chat"}}
 {"name":"mode-plan","running":false,"busy":false,"input":"/mode plan","expect":{"kind":"CMD_MODE","arg":"plan"}}

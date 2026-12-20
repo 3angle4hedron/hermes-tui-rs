@@ -10,8 +10,10 @@ answer every line identically.
 Moved to Rattle: the mode-transition verdict on submit (ignore, show the busy
 notice once, proceed) and the command-line parse of a submitted input line —
 `/help`, `/quit`/`/exit`, `/clear`, `/profile [name]`, `/model [name|-]`,
-`/resume [id]`, `/stack`, `/errors [status|jobs|fix <id>|report <id>]`, the usage
-refusal for malformed `/errors` arguments, unknown commands, and plain messages.
+`/resume [id]`, `/stack`, `/mode`, `/style`, `/approve`, `/reasoning`,
+`/errors [status|jobs|fix <id>|report <id>]`, `/sessions [verb] [args]`,
+`/usage [verb] [args]`, the usage refusal for malformed `/errors` arguments,
+unknown commands, and plain messages.
 
 Stays in Rust: executing the decided action (transcript blocks, engine spawn,
 profile directory listing, stack toggle, errfix calls, profile switching),

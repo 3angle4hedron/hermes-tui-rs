@@ -11,8 +11,9 @@
 //! `/exit`, `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`,
 //! `/stack`, `/mode [chat|plan|build|auto]`, `/style [<name>|custom <text>|-]`,
 //! `/approve [once|session|always|deny|<answer>]`,
-//! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`, a plain
-//! message, or an unknown command. Executing the action stays in `app.rs`.
+//! `/reasoning [on|off]`, `/errors [status|jobs|fix <id>|report <id>]`,
+//! `/sessions [verb] [args]`, `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
+//! a plain message, or an unknown command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -66,6 +67,8 @@ pub enum CommandAction {
     ErrorsUsage,
     /// `/sessions [verb] [args]`: saved-session management.
     Sessions(String),
+    /// `/usage [verb] [args]`: command center — overview, pause/resume, analytics, insights.
+    Usage(String),
     /// Any other `/...` command.
     Unknown(String),
 }
@@ -159,6 +162,7 @@ fn parse_command(text: &str) -> CommandAction {
             }
         }
         "/sessions" => CommandAction::Sessions(arg.to_string()),
+        "/usage" => CommandAction::Usage(arg.to_string()),
         _ => CommandAction::Unknown(cmd.to_string()),
     }
 }
@@ -320,6 +324,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push_str(&hex_encode(t));
                 out.push('\n');
             }
+            CommandAction::Usage(t) => {
+                out.push_str("CMD USAGE ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Unknown(t) => {
                 out.push_str("CMD UNKNOWN ");
                 out.push_str(&hex_encode(t));
@@ -386,6 +395,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         CommandAction::ErrorsUsage
     } else if let Some(rest) = line.strip_prefix("CMD SESSIONS ") {
         hex_action(rest, CommandAction::Sessions)?
+    } else if let Some(rest) = line.strip_prefix("CMD USAGE ") {
+        hex_action(rest, CommandAction::Usage)?
     } else if let Some(rest) = line.strip_prefix("CMD UNKNOWN ") {
         hex_action(rest, CommandAction::Unknown)?
     } else {
@@ -567,6 +578,11 @@ mod tests {
             twin_decide(false, false, "/sessions"),
             SubmitAction::Command(CommandAction::Sessions(String::new()))
         );
+        assert_eq!(
+            twin_decide(false, false, "/usage pause deploy freeze"),
+            SubmitAction::Command(CommandAction::Usage("pause deploy freeze".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/usage"), SubmitAction::Command(CommandAction::Usage(String::new())));
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -586,6 +602,8 @@ mod tests {
             SubmitAction::Command(CommandAction::Reasoning("off".to_string())),
             SubmitAction::Command(CommandAction::Sessions("branch feature".to_string())),
             SubmitAction::Command(CommandAction::Sessions(String::new())),
+            SubmitAction::Command(CommandAction::Usage("analytics 7".to_string())),
+            SubmitAction::Command(CommandAction::Usage(String::new())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);
