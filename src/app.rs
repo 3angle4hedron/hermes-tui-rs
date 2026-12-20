@@ -9,6 +9,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 
+use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{Event, Tokens, session_id_from_stderr};
 use crate::mentions::{self, MentionLimits};
@@ -595,29 +596,30 @@ impl App {
 
     /// Submit the input: run a command when it starts with `/`, else start a turn.
     pub fn submit(&mut self) {
-        if self.running {
-            if !self.input.text.trim().is_empty() && !self.busy_notice_shown {
+        match dispatch::decide_submit(self.running, self.busy_notice_shown, &self.input.text) {
+            SubmitAction::Ignore => {}
+            SubmitAction::Busy => {
                 self.busy_notice_shown = true;
                 self.blocks.push(Block::Info("a turn is still running — Ctrl-C stops it".to_string()));
             }
-            return;
+            SubmitAction::Message(text) => {
+                self.input = Input::new();
+                self.hist_idx = None;
+                self.draft.clear();
+                self.tab = None;
+                self.history.push(text.clone());
+                self.blocks.push(Block::User(text.clone()));
+                let prompt = mentions::expand_mentions(&self.config.cwd, &text, MentionLimits::default());
+                self.start_turn(&prompt);
+            }
+            SubmitAction::Command(action) => {
+                self.input = Input::new();
+                self.hist_idx = None;
+                self.draft.clear();
+                self.tab = None;
+                self.command(action);
+            }
         }
-        let text = self.input.text.trim().to_string();
-        if text.is_empty() {
-            return;
-        }
-        self.input = Input::new();
-        self.hist_idx = None;
-        self.draft.clear();
-        self.tab = None;
-        if text.starts_with('/') {
-            self.command(&text);
-            return;
-        }
-        self.history.push(text.clone());
-        self.blocks.push(Block::User(text.clone()));
-        let prompt = mentions::expand_mentions(&self.config.cwd, &text, MentionLimits::default());
-        self.start_turn(&prompt);
     }
 
     fn start_turn(&mut self, prompt: &str) {
@@ -643,14 +645,11 @@ impl App {
         }
     }
 
-    fn command(&mut self, text: &str) {
-        let mut parts = text.splitn(2, char::is_whitespace);
-        let cmd = parts.next().unwrap_or("");
-        let arg = parts.next().map(str::trim).unwrap_or("");
-        match cmd {
-            "/help" => self.blocks.push(Block::Info(COMMAND_HELP.to_string())),
-            "/quit" | "/exit" => self.should_quit = true,
-            "/clear" => {
+    fn command(&mut self, action: CommandAction) {
+        match action {
+            CommandAction::Help => self.blocks.push(Block::Info(COMMAND_HELP.to_string())),
+            CommandAction::Quit => self.should_quit = true,
+            CommandAction::Clear => {
                 self.blocks.clear();
                 self.session_id = None;
                 self.resume_target = None;
@@ -663,80 +662,89 @@ impl App {
                 self.follow = true;
                 self.blocks.push(Block::Info("cleared · the next message starts a new session".to_string()));
             }
-            "/profile" => {
-                if arg.is_empty() {
-                    let list = list_profiles(&self.home);
-                    let text = if list.is_empty() {
-                        "no profiles found under ~/.hermes/profiles".to_string()
-                    } else {
-                        format!("profiles ({}): {}\ncurrent: {}", list.len(), list.join(", "), self.profile)
-                    };
-                    self.blocks.push(Block::Info(text));
+            CommandAction::ProfileList => {
+                let list = list_profiles(&self.home);
+                let text = if list.is_empty() {
+                    "no profiles found under ~/.hermes/profiles".to_string()
                 } else {
-                    self.switch_profile(arg);
-                }
-            }
-            "/model" => {
-                if arg.is_empty() {
-                    self.blocks.push(Block::Info(format!(
-                        "model: {} · override: {}",
-                        self.model_label,
-                        self.model_override.as_deref().unwrap_or("none (profile default)")
-                    )));
-                } else if arg == "-" {
-                    self.model_override = None;
-                    self.model_label = self.initial_model_label.clone();
-                    self.engine.set_model(None);
-                    self.blocks.push(Block::Info(format!("model override cleared · {}", self.model_label)));
-                } else {
-                    self.model_override = Some(arg.to_string());
-                    self.model_label = arg.to_string();
-                    self.engine.set_model(Some(arg.to_string()));
-                    self.blocks.push(Block::Info(format!("model → {arg} (passed as --model)")));
-                }
-            }
-            "/resume" => {
-                if arg.is_empty() {
-                    self.blocks.push(Block::Info(
-                        "usage: /resume <session-id|latest> · applies to the next message".to_string(),
-                    ));
-                } else {
-                    self.session_id = None;
-                    self.resume_target = Some(arg.to_string());
-                    self.announced_session = false;
-                    self.blocks.push(Block::Info(format!("next message resumes session {arg}")));
-                }
-            }
-            "/stack" => self.stack.toggle(),
-            "/errors" => {
-                let parts: Vec<&str> = arg.split_whitespace().collect();
-                let result = match parts.as_slice() {
-                    [] => errfix_list(),
-                    ["status"] | ["jobs"] => errfix_jobs(),
-                    ["fix", id] => errfix_fix(id),
-                    ["report", id] => {
-                        errfix_run(&["report", id, "--json"]).map(|t| match serde_json::from_str::<Value>(t.trim()) {
-                            Ok(v) => format!(
-                                "{} · {} · {} ×{} · {}\n{}\nsignature: {}",
-                                v["id"].as_str().unwrap_or(id),
-                                v["severity"].as_str().unwrap_or(""),
-                                v["source"].as_str().unwrap_or(""),
-                                v["occurrences"].as_u64().unwrap_or(0),
-                                v["title"].as_str().unwrap_or(""),
-                                v["detail"].as_str().unwrap_or(""),
-                                v["signature"].as_str().unwrap_or("")
-                            ),
-                            Err(_) => t,
-                        })
-                    }
-                    _ => Err("usage: /errors [fix <id>|report <id>|status]".to_string()),
+                    format!("profiles ({}): {}\ncurrent: {}", list.len(), list.join(", "), self.profile)
                 };
-                match result {
-                    Ok(text) => self.blocks.push(Block::Info(text)),
-                    Err(e) => self.blocks.push(Block::Error(e)),
-                }
+                self.blocks.push(Block::Info(text));
             }
-            _ => self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands"))),
+            CommandAction::ProfileSwitch(name) => self.switch_profile(&name),
+            CommandAction::ModelShow => {
+                self.blocks.push(Block::Info(format!(
+                    "model: {} · override: {}",
+                    self.model_label,
+                    self.model_override.as_deref().unwrap_or("none (profile default)")
+                )));
+            }
+            CommandAction::ModelClear => {
+                self.model_override = None;
+                self.model_label = self.initial_model_label.clone();
+                self.engine.set_model(None);
+                self.blocks.push(Block::Info(format!("model override cleared · {}", self.model_label)));
+            }
+            CommandAction::ModelSet(arg) => {
+                self.model_override = Some(arg.clone());
+                self.model_label = arg.clone();
+                self.engine.set_model(Some(arg.clone()));
+                self.blocks.push(Block::Info(format!("model → {arg} (passed as --model)")));
+            }
+            CommandAction::ResumeUsage => {
+                self.blocks
+                    .push(Block::Info("usage: /resume <session-id|latest> · applies to the next message".to_string()));
+            }
+            CommandAction::ResumeSet(arg) => {
+                self.session_id = None;
+                self.resume_target = Some(arg.clone());
+                self.announced_session = false;
+                self.blocks.push(Block::Info(format!("next message resumes session {arg}")));
+            }
+            CommandAction::StackToggle => self.stack.toggle(),
+            CommandAction::ErrorsList => {
+                let result = errfix_list();
+                self.show_errors_result(result);
+            }
+            CommandAction::ErrorsJobs => {
+                let result = errfix_jobs();
+                self.show_errors_result(result);
+            }
+            CommandAction::ErrorsFix(id) => {
+                let result = errfix_fix(&id);
+                self.show_errors_result(result);
+            }
+            CommandAction::ErrorsReport(id) => {
+                let result =
+                    errfix_run(&["report", &id, "--json"]).map(|t| match serde_json::from_str::<Value>(t.trim()) {
+                        Ok(v) => format!(
+                            "{} · {} · {} ×{} · {}\n{}\nsignature: {}",
+                            v["id"].as_str().unwrap_or(id.as_str()),
+                            v["severity"].as_str().unwrap_or(""),
+                            v["source"].as_str().unwrap_or(""),
+                            v["occurrences"].as_u64().unwrap_or(0),
+                            v["title"].as_str().unwrap_or(""),
+                            v["detail"].as_str().unwrap_or(""),
+                            v["signature"].as_str().unwrap_or("")
+                        ),
+                        Err(_) => t,
+                    });
+                self.show_errors_result(result);
+            }
+            CommandAction::ErrorsUsage => {
+                let result = Err("usage: /errors [fix <id>|report <id>|status]".to_string());
+                self.show_errors_result(result);
+            }
+            CommandAction::Unknown(cmd) => {
+                self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
+            }
+        }
+    }
+
+    fn show_errors_result(&mut self, result: Result<String, String>) {
+        match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
         }
     }
 

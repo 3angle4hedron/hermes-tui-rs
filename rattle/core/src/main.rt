@@ -1,0 +1,421 @@
+// Rattle build of the hermes-tui submitted-input dispatch decision. Same `HT1 SUBMIT`
+// wire format (../../WIRE.md) and the same decisions as the pure-Rust twin in
+// ../../src/dispatch.rs: both must answer every line of
+// ../../vectors/submit-v1.jsonl identically and agree on the differential sweep.
+// Rust dialect built with `rattle build --unproved`, so no proof is checked and no
+// functional-correctness theorem is claimed.
+//
+// The pure slice: the mode-transition verdict (running / busy notice) and the
+// command-line parse of an already submitted input line: `/help`, `/quit`, `/exit`,
+// `/clear`, `/profile [name]`, `/model [name|-]`, `/resume [id]`, `/stack`,
+// `/errors [status|jobs|fix <id>|report <id>]`, or a plain message. Executing the
+// action (block updates, engine spawn, profile listing, errfix calls, screen) stays
+// in Rust.
+
+#![dialect(Rust)]
+
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+
+const MAX_INPUT: usize = 1 << 20;
+
+// ---------------------------------------------------------------- text helpers
+
+// Unicode White_Space, the set Rust's str::trim and str::split_whitespace use.
+fn is_ws(c: char) -> bool {
+    let n = c as u32;
+    (n >= 9 && n <= 13)
+        || n == 32
+        || n == 133
+        || n == 160
+        || n == 5760
+        || (n >= 8192 && n <= 8202)
+        || n == 8232
+        || n == 8233
+        || n == 8239
+        || n == 8287
+        || n == 12288
+}
+
+fn chars_of(s: &str) -> Vec<char> {
+    let mut v: Vec<char> = Vec::new();
+    for c in s.chars() {
+        v.push(c);
+    }
+    v
+}
+
+fn chars_to_string(v: &Vec<char>, from: usize, to: usize) -> String {
+    let mut out = String::new();
+    let mut i = from;
+    while i < to && i < v.len() {
+        out.push(v[i]);
+        i += 1;
+    }
+    out
+}
+
+fn trim_str(s: &str) -> String {
+    let v = chars_of(s);
+    let mut start = 0usize;
+    let mut end = v.len();
+    while start < end && is_ws(v[start]) {
+        start += 1;
+    }
+    while end > start && is_ws(v[end - 1]) {
+        end -= 1;
+    }
+    chars_to_string(&v, start, end)
+}
+
+// Rust `s.split_whitespace().collect()`.
+fn split_whitespace(s: &str) -> Vec<String> {
+    let v = chars_of(s);
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut have = false;
+    let mut i = 0usize;
+    while i < v.len() {
+        if is_ws(v[i]) {
+            if have {
+                out.push(cur);
+                cur = String::new();
+                have = false;
+            }
+        } else {
+            cur.push(v[i]);
+            have = true;
+        }
+        i += 1;
+    }
+    if have {
+        out.push(cur);
+    }
+    out
+}
+
+// Rust `s.splitn(2, char::is_whitespace)`: first token and the raw remainder.
+fn split_first_ws(s: &str) -> (String, String) {
+    let v = chars_of(s);
+    let mut i = 0usize;
+    while i < v.len() && !is_ws(v[i]) {
+        i += 1;
+    }
+    let first = chars_to_string(&v, 0, i);
+    let rest = if i < v.len() {
+        chars_to_string(&v, i + 1, v.len())
+    } else {
+        String::new()
+    };
+    (first, rest)
+}
+
+// ---------------------------------------------------------------- hex codec
+
+fn hex_digit(v: u8) -> char {
+    if v < 10 {
+        (b'0' + v) as char
+    } else {
+        (b'a' + (v - 10)) as char
+    }
+}
+
+fn hex(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        out.push(hex_digit(b >> 4));
+        out.push(hex_digit(b & 15));
+    }
+    out
+}
+
+fn nibble(c: u8) -> Option<u8> {
+    if c >= b'0' && c <= b'9' {
+        Some(c - b'0')
+    } else if c >= b'a' && c <= b'f' {
+        Some(c - b'a' + 10)
+    } else {
+        None
+    }
+}
+
+fn unhex(s: &str) -> Result<String, &'static str> {
+    let b = s.as_bytes();
+    if b.len() % 2 != 0 {
+        return Err("bad_hex");
+    }
+    let mut out: Vec<u8> = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let hi = match nibble(b[i]) {
+            Some(v) => v,
+            None => return Err("bad_hex"),
+        };
+        let lo = match nibble(b[i + 1]) {
+            Some(v) => v,
+            None => return Err("bad_hex"),
+        };
+        out.push(hi << 4 | lo);
+        i += 2;
+    }
+    match String::from_utf8(out) {
+        Ok(s) => Ok(s),
+        Err(_) => Err("bad_utf8"),
+    }
+}
+
+// ---------------------------------------------------------------- wire decoding
+
+struct Request {
+    running: bool,
+    busy: bool,
+    input: String,
+}
+
+fn parse(input: &str) -> Result<Request, &'static str> {
+    let body = match input.strip_suffix('\n') {
+        Some(b) => b,
+        None => return Err("bad_header"),
+    };
+    let mut lines = body.split('\n');
+    if lines.next() != Some("HT1 SUBMIT") {
+        return Err("bad_header");
+    }
+    let run_line = match lines.next() {
+        Some(l) => l,
+        None => return Err("bad_running"),
+    };
+    let run_text = match run_line.strip_prefix("RUNNING ") {
+        Some(t) => t,
+        None => return Err("bad_running"),
+    };
+    let running = match run_text {
+        "0" => false,
+        "1" => true,
+        _ => return Err("bad_running"),
+    };
+    let busy_line = match lines.next() {
+        Some(l) => l,
+        None => return Err("bad_busy"),
+    };
+    let busy_text = match busy_line.strip_prefix("BUSY ") {
+        Some(t) => t,
+        None => return Err("bad_busy"),
+    };
+    let busy = match busy_text {
+        "0" => false,
+        "1" => true,
+        _ => return Err("bad_busy"),
+    };
+    let input_line = match lines.next() {
+        Some(l) => l,
+        None => return Err("bad_input"),
+    };
+    let input_hex = match input_line.strip_prefix("INPUT ") {
+        Some(t) => t,
+        None => return Err("bad_input"),
+    };
+    let text = unhex(input_hex)?;
+    if lines.next().is_some() {
+        return Err("trailing_data");
+    }
+    Ok(Request {
+        running,
+        busy,
+        input: text,
+    })
+}
+
+// ---------------------------------------------------------------- decision
+
+enum Action {
+    Ignore,
+    Busy,
+    Message(String),
+    Help,
+    Quit,
+    Clear,
+    ProfileList,
+    ProfileSwitch(String),
+    ModelShow,
+    ModelClear,
+    ModelSet(String),
+    ResumeUsage,
+    ResumeSet(String),
+    StackToggle,
+    ErrorsList,
+    ErrorsJobs,
+    ErrorsFix(String),
+    ErrorsReport(String),
+    ErrorsUsage,
+    Unknown(String),
+}
+
+fn parse_command(text: &str) -> Action {
+    let (cmd, rest) = split_first_ws(text);
+    let arg = trim_str(&rest);
+    let cmd_s = cmd.as_str();
+    let arg_s = arg.as_str();
+    if cmd_s == "/help" {
+        return Action::Help;
+    }
+    if cmd_s == "/quit" || cmd_s == "/exit" {
+        return Action::Quit;
+    }
+    if cmd_s == "/clear" {
+        return Action::Clear;
+    }
+    if cmd_s == "/profile" {
+        if arg_s.is_empty() {
+            return Action::ProfileList;
+        }
+        return Action::ProfileSwitch(String::from(arg_s));
+    }
+    if cmd_s == "/model" {
+        if arg_s.is_empty() {
+            return Action::ModelShow;
+        }
+        if arg_s == "-" {
+            return Action::ModelClear;
+        }
+        return Action::ModelSet(String::from(arg_s));
+    }
+    if cmd_s == "/resume" {
+        if arg_s.is_empty() {
+            return Action::ResumeUsage;
+        }
+        return Action::ResumeSet(String::from(arg_s));
+    }
+    if cmd_s == "/stack" {
+        return Action::StackToggle;
+    }
+    if cmd_s == "/errors" {
+        let parts = split_whitespace(arg_s);
+        if parts.len() == 0 {
+            return Action::ErrorsList;
+        }
+        if parts.len() == 1 {
+            let p0 = parts[0].as_str();
+            if p0 == "status" || p0 == "jobs" {
+                return Action::ErrorsJobs;
+            }
+            return Action::ErrorsUsage;
+        }
+        if parts.len() == 2 {
+            let p0 = parts[0].as_str();
+            let p1 = parts[1].as_str();
+            if p0 == "fix" {
+                return Action::ErrorsFix(String::from(p1));
+            }
+            if p0 == "report" {
+                return Action::ErrorsReport(String::from(p1));
+            }
+            return Action::ErrorsUsage;
+        }
+        return Action::ErrorsUsage;
+    }
+    Action::Unknown(cmd)
+}
+
+fn decide(req: &Request) -> Action {
+    if req.running {
+        let trimmed = trim_str(req.input.as_str());
+        if trimmed.len() > 0 && !req.busy {
+            return Action::Busy;
+        }
+        return Action::Ignore;
+    }
+    let text = trim_str(req.input.as_str());
+    if text.len() == 0 {
+        return Action::Ignore;
+    }
+    if text.starts_with('/') {
+        return parse_command(text.as_str());
+    }
+    Action::Message(text)
+}
+
+// ---------------------------------------------------------------- wire encoding
+
+fn encode(action: &Action) -> String {
+    let mut s = String::from("OK\n");
+    match action {
+        Action::Ignore => s.push_str("IGNORE\n"),
+        Action::Busy => s.push_str("BUSY\n"),
+        Action::Message(t) => {
+            s.push_str("MESSAGE ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Help => s.push_str("CMD HELP\n"),
+        Action::Quit => s.push_str("CMD QUIT\n"),
+        Action::Clear => s.push_str("CMD CLEAR\n"),
+        Action::ProfileList => s.push_str("CMD PROFILE_LIST\n"),
+        Action::ProfileSwitch(t) => {
+            s.push_str("CMD PROFILE_SWITCH ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::ModelShow => s.push_str("CMD MODEL_SHOW\n"),
+        Action::ModelClear => s.push_str("CMD MODEL_CLEAR\n"),
+        Action::ModelSet(t) => {
+            s.push_str("CMD MODEL_SET ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::ResumeUsage => s.push_str("CMD RESUME_USAGE\n"),
+        Action::ResumeSet(t) => {
+            s.push_str("CMD RESUME_SET ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::StackToggle => s.push_str("CMD STACK_TOGGLE\n"),
+        Action::ErrorsList => s.push_str("CMD ERRORS_LIST\n"),
+        Action::ErrorsJobs => s.push_str("CMD ERRORS_JOBS\n"),
+        Action::ErrorsFix(t) => {
+            s.push_str("CMD ERRORS_FIX ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::ErrorsReport(t) => {
+            s.push_str("CMD ERRORS_REPORT ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::ErrorsUsage => s.push_str("CMD ERRORS_USAGE\n"),
+        Action::Unknown(t) => {
+            s.push_str("CMD UNKNOWN ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+    }
+    s
+}
+
+fn handle(input: &str) -> String {
+    match parse(input) {
+        Err(code) => format!("ERR {}\n", code),
+        Ok(req) => encode(&decide(&req)),
+    }
+}
+
+// ---------------------------------------------------------------- entry
+
+fn main() -> io::Result<ExitCode> {
+    let mut buf: Vec<u8> = Vec::new();
+    io::stdin()
+        .take((MAX_INPUT + 1) as u64)
+        .read_to_end(&mut buf)?;
+    let response = if buf.len() > MAX_INPUT {
+        String::from("ERR too_large\n")
+    } else {
+        match String::from_utf8(buf) {
+            Ok(s) => handle(&s),
+            Err(_) => String::from("ERR bad_utf8\n"),
+        }
+    };
+    let mut out = io::stdout();
+    out.write_all(response.as_bytes())?;
+    out.flush()?;
+    Ok(ExitCode::SUCCESS)
+}
