@@ -131,6 +131,7 @@ hermes-tui --hermes target/release/fake-hermes   # try it with no model or netwo
 - **In-chat commands** — `/help`, `/quit`, `/clear`, `/profile [name]`, `/model [id]`,
   `/resume <id|latest>`, `/sessions [verb]`, `/usage [verb]` (command center),
   `/spend [verb]` (spend report), `/starmap [view] [query]` (skills/memory/agents graph),
+  `/import [verb]` (session import from Claude Code / Codex),
   `/stack`, `/mode [chat|plan|build|auto]`,
   `/style [<name>|custom <text>|-]`.
 
@@ -236,6 +237,7 @@ the whole UI with no network.
 | `/usage [overview\|analytics [days]\|insights [days]\|pause [reason]\|resume]` | command center: live session + pause state + stored usage overview, pause/resume via the ESTOP sentinel, token/cost/model/day analytics and derived insights from `state.db` |
 | `/spend [<window>\|savings [<window>]\|report [<window>] [by <dim>]\|scan]` | spend report from the `spend` CLI (token-spend-rs, fixed argv): totals, breakdowns by model/provider/profile/session, savings, burn and budget |
 | `/starmap [all\|agents\|skills\|memory\|links] [query]` | skills/memory/agents graph scanned from the local tree: totals, ASCII ring map, clusters, and per-view listings with a filter |
+| `/import [list [claude\|codex] [limit]\|preview <n>\|<n>\|--apply <n>\|--apply <claude\|codex> <path>]` | session import from Claude Code (`~/.claude/projects`) and Codex CLI (`~/.codex/sessions`): list newest first, dry-run preview, then `--apply` writes the session and its turns into the profile's `state.db` with `origin_json.imported_from` provenance (re-imports return the existing id) |
 
 CLI flags: `--profile/-p`, `--resume`, `--model/-m`, `--mode`, `--style`, `--cwd`, `--hermes`, `--theme`, `--no-stack`,
 `--help`, `--version`. Full table in [docs/MANUAL.md](docs/MANUAL.md).

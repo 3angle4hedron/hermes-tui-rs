@@ -683,3 +683,114 @@ fn pty_starmap_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pty_import_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("import");
+    let home = dir.join("home");
+    fs::create_dir_all(home.join(".hermes").join("profiles").join("default")).unwrap();
+    let db = home.join(".hermes").join("state.db");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE sessions (
+            id TEXT PRIMARY KEY, source TEXT NOT NULL, model TEXT, model_config TEXT,
+            parent_session_id TEXT, started_at REAL NOT NULL, ended_at REAL, end_reason TEXT,
+            title TEXT, title_source TEXT, last_activity_at REAL, message_count INTEGER DEFAULT 0,
+            tool_call_count INTEGER DEFAULT 0, rewind_count INTEGER DEFAULT 0,
+            archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0,
+            hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+            runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0,
+            last_read_at REAL, profile_name TEXT, cwd TEXT, origin_json TEXT);
+         CREATE TABLE messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+            content TEXT, tool_calls TEXT, tool_call_id TEXT, tool_name TEXT, timestamp REAL NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1, compacted INTEGER NOT NULL DEFAULT 0, display_order INTEGER,
+            display_kind TEXT, display_metadata TEXT, message_uid TEXT);",
+    )
+    .unwrap();
+    drop(conn);
+    let claude_log = home.join(".claude").join("projects").join("proj").join("s1.jsonl");
+    fs::create_dir_all(claude_log.parent().unwrap()).unwrap();
+    fs::write(
+        &claude_log,
+        concat!(
+            "{\"type\":\"summary\",\"summary\":\"Pricing review\"}\n",
+            "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"c1\",\"message\":{\"role\":\"user\",\"content\":\"How should we price it?\"}}\n",
+            "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Start with value.\"}]}}\n",
+        ),
+    )
+    .unwrap();
+    let codex_log = home.join(".codex").join("sessions").join("2026").join("rollout-x.jsonl");
+    fs::create_dir_all(codex_log.parent().unwrap()).unwrap();
+    fs::write(
+        &codex_log,
+        concat!(
+            "{\"type\":\"session_meta\",\"payload\":{\"cwd\":\"/work/x\",\"id\":\"x1\"}}\n",
+            "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Fix the build\"}]}}\n",
+            "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Done.\"}]}}\n",
+        ),
+    )
+    .unwrap();
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env_remove("CLAUDE_CONFIG_DIR")
+        .env_remove("CODEX_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/import", Duration::from_millis(900));
+        send(&mut stdin, "/import list codex", Duration::from_millis(900));
+        send(&mut stdin, "/import preview 1", Duration::from_millis(900));
+        send(&mut stdin, "/import --apply 1", Duration::from_millis(900));
+        send(&mut stdin, "/import --apply 1", Duration::from_millis(900));
+        send(&mut stdin, "/import --apply 99", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(
+        seen.contains("/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>"),
+        "help lists /import:\n{seen}"
+    );
+    assert!(seen.contains("Foreign sessions (newest first)"), "/import lists foreign sessions:\n{seen}");
+    assert!(seen.contains("Claude Code") && seen.contains("Codex CLI"), "both sources listed:\n{seen}");
+    assert!(seen.contains("Fix the build"), "codex session listed:\n{seen}");
+    assert!(seen.contains("dry run"), "/import preview is a dry run:\n{seen}");
+    assert!(seen.contains("How should we price it?"), "preview shows messages:\n{seen}");
+    assert!(seen.contains("continue with /sessions resume"), "/import --apply writes:\n{seen}");
+    assert!(seen.contains("Imported from Claude Code: How should we price it?"), "imported title shown:\n{seen}");
+    assert!(seen.contains("already imported"), "re-import is recognised:\n{seen}");
+    assert!(seen.contains("no foreign session 99"), "bad index rejected:\n{seen}");
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

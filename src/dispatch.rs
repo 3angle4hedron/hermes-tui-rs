@@ -15,6 +15,7 @@
 //! `/sessions [verb] [args]`, `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
 //! `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
 //! `/starmap [all|agents|skills|memory|links] [query]`,
+//! `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
 //! a plain message, or an unknown command. Executing the action stays in `app.rs`.
 
 use std::io::Write;
@@ -75,6 +76,8 @@ pub enum CommandAction {
     Spend(String),
     /// `/starmap [view] [query]`: skills/memory/agents graph.
     Starmap(String),
+    /// `/import [verb] [args]`: session import from Claude Code / Codex.
+    Import(String),
     /// Any other `/...` command.
     Unknown(String),
 }
@@ -171,6 +174,7 @@ fn parse_command(text: &str) -> CommandAction {
         "/usage" => CommandAction::Usage(arg.to_string()),
         "/spend" => CommandAction::Spend(arg.to_string()),
         "/starmap" => CommandAction::Starmap(arg.to_string()),
+        "/import" => CommandAction::Import(arg.to_string()),
         _ => CommandAction::Unknown(cmd.to_string()),
     }
 }
@@ -347,6 +351,11 @@ pub fn encode_response(action: &SubmitAction) -> String {
                 out.push_str(&hex_encode(t));
                 out.push('\n');
             }
+            CommandAction::Import(t) => {
+                out.push_str("CMD IMPORT ");
+                out.push_str(&hex_encode(t));
+                out.push('\n');
+            }
             CommandAction::Unknown(t) => {
                 out.push_str("CMD UNKNOWN ");
                 out.push_str(&hex_encode(t));
@@ -419,6 +428,8 @@ fn parse_action_line(line: &str) -> Result<SubmitAction, &'static str> {
         hex_action(rest, CommandAction::Spend)?
     } else if let Some(rest) = line.strip_prefix("CMD STARMAP ") {
         hex_action(rest, CommandAction::Starmap)?
+    } else if let Some(rest) = line.strip_prefix("CMD IMPORT ") {
+        hex_action(rest, CommandAction::Import)?
     } else if let Some(rest) = line.strip_prefix("CMD UNKNOWN ") {
         hex_action(rest, CommandAction::Unknown)?
     } else {
@@ -615,6 +626,15 @@ mod tests {
             SubmitAction::Command(CommandAction::Starmap("skills rust".to_string()))
         );
         assert_eq!(twin_decide(false, false, "/starmap"), SubmitAction::Command(CommandAction::Starmap(String::new())));
+        assert_eq!(
+            twin_decide(false, false, "/import list claude 5"),
+            SubmitAction::Command(CommandAction::Import("list claude 5".to_string()))
+        );
+        assert_eq!(
+            twin_decide(false, false, "/import --apply 2"),
+            SubmitAction::Command(CommandAction::Import("--apply 2".to_string()))
+        );
+        assert_eq!(twin_decide(false, false, "/import"), SubmitAction::Command(CommandAction::Import(String::new())));
         assert_eq!(twin_decide(false, false, "hello world"), SubmitAction::Message("hello world".to_string()));
     }
 
@@ -640,6 +660,8 @@ mod tests {
             SubmitAction::Command(CommandAction::Spend(String::new())),
             SubmitAction::Command(CommandAction::Starmap("links parity".to_string())),
             SubmitAction::Command(CommandAction::Starmap(String::new())),
+            SubmitAction::Command(CommandAction::Import("list claude 5".to_string())),
+            SubmitAction::Command(CommandAction::Import(String::new())),
             SubmitAction::Command(CommandAction::Unknown("/café".to_string())),
         ] {
             let text = encode_response(&action);

@@ -5,6 +5,16 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Session import (`/import`).** `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`
+  imports sessions from Claude Code and Codex CLI natively in `src/import.rs`: discovery under
+  `~/.claude/projects/*/*.jsonl` (`CLAUDE_CONFIG_DIR`) and `~/.codex/sessions/**/rollout-*.jsonl`
+  (`CODEX_HOME`), JSONL parsing (Claude summaries/user/assistant blocks with tool_use, image and
+  wrapper-tag handling; Codex session_meta and response_item messages/tool calls), consecutive
+  same-role merge with a leading-user stub for strict alternation. Listing and preview are
+  dry-run; `--apply` is the only write path, inserting the session and turns into the profile's
+  `state.db` with `origin_json.imported_from` provenance, unique-title suffixing and
+  re-import detection. In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance
+  vectors and differential sweep; PTY test drives list, preview, apply, re-apply and bad index.
 - **Starmap (`/starmap`).** `/starmap [all|agents|skills|memory|links] [query]` builds the
   skills/memory/agents graph natively from the local Hermes tree in `src/starmap.rs`:
   profiles as agents (model + description from `config.yaml` / `profile.yaml`), skills from

@@ -15,6 +15,7 @@ pub mod cli;
 pub mod dispatch;
 pub mod engine;
 pub mod event;
+pub mod import;
 pub mod markdown;
 pub mod mentions;
 pub mod mode;

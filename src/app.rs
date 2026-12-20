@@ -13,6 +13,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
+use crate::import;
 use crate::mentions::{self, MentionLimits};
 use crate::mode::{AGENT_MODES, AgentMode};
 use crate::sessions;
@@ -46,6 +47,8 @@ pub const COMMAND_HELP: &str = "\
                    spend report: totals, by model/provider/profile/session, savings, burn, budget
 /starmap [all|agents|skills|memory|links] [query]
                    skills/memory/agents graph: totals, ASCII map, clusters, links
+/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]
+                   import sessions from Claude Code / Codex (dry-run preview; --apply writes)
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -916,6 +919,7 @@ impl App {
             CommandAction::Usage(arg) => self.usage_command(&arg),
             CommandAction::Spend(arg) => self.spend_command(&arg),
             CommandAction::Starmap(arg) => self.starmap_command(&arg),
+            CommandAction::Import(arg) => self.import_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
@@ -1105,6 +1109,35 @@ impl App {
             }
         };
         match starmap::render(&self.home, action.view, action.query.as_deref()) {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/import`: session import from Claude Code / Codex (dry-run preview; `--apply` writes).
+    fn import_command(&mut self, arg: &str) {
+        let action = match import::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        let result = match action {
+            import::Action::List { source, limit } => import::list(&self.home, source, limit),
+            import::Action::Preview { target } => import::preview(&self.home, &self.profile, &target),
+            import::Action::Import { target } => import::apply(&self.home, &self.profile, &target).map(|out| {
+                if out.already {
+                    format!("already imported as {} · {}", out.id, out.title)
+                } else {
+                    format!(
+                        "imported {} message(s) as {} · {} · continue with /sessions resume {}",
+                        out.messages, out.id, out.title, out.id
+                    )
+                }
+            }),
+        };
+        match result {
             Ok(text) => self.blocks.push(Block::Info(text)),
             Err(e) => self.blocks.push(Block::Error(e)),
         }
@@ -2563,6 +2596,117 @@ mod tests {
             "{:?}",
             app.blocks
         );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn import_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/import"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("importcmd");
+        let saved_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+        let saved_codex = std::env::var_os("CODEX_HOME");
+        // SAFETY: the test holds `ENV_LOCK`, so no other test thread races here.
+        unsafe {
+            std::env::remove_var("CLAUDE_CONFIG_DIR");
+            std::env::remove_var("CODEX_HOME");
+        }
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let db = sessions::state_db_path(&home, "default");
+        fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY, source TEXT NOT NULL, model TEXT, model_config TEXT,
+                parent_session_id TEXT, started_at REAL NOT NULL, ended_at REAL, end_reason TEXT,
+                title TEXT, title_source TEXT, last_activity_at REAL, message_count INTEGER DEFAULT 0,
+                tool_call_count INTEGER DEFAULT 0, rewind_count INTEGER DEFAULT 0,
+                archived INTEGER DEFAULT 0, auto_archived INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0,
+                hidden INTEGER DEFAULT 0, runtime_revision INTEGER DEFAULT 0,
+                runtime_generation INTEGER DEFAULT 0, transcript_revision INTEGER DEFAULT 0,
+                last_read_at REAL, profile_name TEXT, cwd TEXT, origin_json TEXT);
+             CREATE TABLE messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+                content TEXT, tool_calls TEXT, tool_call_id TEXT, tool_name TEXT, timestamp REAL NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1, compacted INTEGER NOT NULL DEFAULT 0, display_order INTEGER,
+                display_kind TEXT, display_metadata TEXT, message_uid TEXT);",
+        )
+        .unwrap();
+        drop(conn);
+        let log = home.join(".claude").join("projects").join("proj").join("s1.jsonl");
+        fs::create_dir_all(log.parent().unwrap()).unwrap();
+        fs::write(
+            &log,
+            concat!(
+                "{\"type\":\"summary\",\"summary\":\"Pricing review\"}\n",
+                "{\"type\":\"user\",\"cwd\":\"/tmp/proj\",\"sessionId\":\"c1\",\"message\":{\"role\":\"user\",\"content\":\"How should we price it?\"}}\n",
+                "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Start with value.\"}]}}\n",
+            ),
+        )
+        .unwrap();
+
+        let mut app = app_with(&home);
+        app.blocks.clear();
+        app.input.set_text("/import".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Pricing review"), "{t}");
+                assert!(t.contains("Claude Code"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/import 1".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("dry run"), "{t}");
+                assert!(t.contains("How should we price it?"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/import --apply 1".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("imported 2 message(s)"), "{t}");
+                assert!(t.contains("Imported from Claude Code: How should we price it?"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        app.input.set_text("/import --apply 1".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Info(t)) if t.contains("already imported")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/import --apply 9".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("no foreign session 9")),
+            "{:?}",
+            app.blocks
+        );
+        app.input.set_text("/import list bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /import list argument")),
+            "{:?}",
+            app.blocks
+        );
+
+        // SAFETY: the test still holds `ENV_LOCK`.
+        unsafe {
+            match saved_claude {
+                Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+                None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+            }
+            match saved_codex {
+                Some(v) => std::env::set_var("CODEX_HOME", v),
+                None => std::env::remove_var("CODEX_HOME"),
+            }
+        }
         let _ = fs::remove_dir_all(&home);
     }
 }

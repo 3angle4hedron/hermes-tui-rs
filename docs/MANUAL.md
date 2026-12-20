@@ -161,6 +161,10 @@ says the turn is still running. Submit after the turn finishes.
 | `/starmap skills [query]` | skills grouped by category (8 shown per category unless filtered) |
 | `/starmap memory [query]` | memory notes from `memories/MEMORY.md` and `USER.md` entries |
 | `/starmap links [query]` | edges: agent→skill, agent→memory, `related_skills`, lexical skill↔memory |
+| `/import` / `/import list [claude\|codex] [limit]` | list foreign sessions newest first from `~/.claude/projects/*/*.jsonl` (`CLAUDE_CONFIG_DIR`) and `~/.codex/sessions/**/rollout-*.jsonl` (`CODEX_HOME`) |
+| `/import <n>` / `/import preview <n>` | dry-run preview of the n-th foreign session: title, path, cwd, turns, state, messages |
+| `/import --apply <n>` | import that foreign session into the profile's `state.db` (the only write path) and print the new session id |
+| `/import --apply <claude\|codex> <path>` | import an explicit foreign log path (source inferred when omitted) |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

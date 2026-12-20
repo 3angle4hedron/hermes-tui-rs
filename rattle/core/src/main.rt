@@ -14,6 +14,7 @@
 // `/usage [overview|analytics [days]|insights [days]|pause [reason]|resume]`,
 // `/spend [<window>|savings [<window>]|report [<window>] [by <dim>]|scan]`,
 // `/starmap [all|agents|skills|memory|links] [query]`,
+// `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`,
 // or a plain message. Executing the
 // action (block updates, engine spawn, profile listing, errfix calls, screen) stays
 // in Rust.
@@ -262,6 +263,7 @@ enum Action {
     Usage(String),
     Spend(String),
     Starmap(String),
+    Import(String),
     Unknown(String),
 }
 
@@ -351,6 +353,9 @@ fn parse_command(text: &str) -> Action {
     }
     if cmd_s == "/starmap" {
         return Action::Starmap(String::from(arg_s));
+    }
+    if cmd_s == "/import" {
+        return Action::Import(String::from(arg_s));
     }
     Action::Unknown(cmd)
 }
@@ -458,6 +463,11 @@ fn encode(action: &Action) -> String {
         }
         Action::Starmap(t) => {
             s.push_str("CMD STARMAP ");
+            s.push_str(&hex(t.as_str()));
+            s.push('\n');
+        }
+        Action::Import(t) => {
+            s.push_str("CMD IMPORT ");
             s.push_str(&hex(t.as_str()));
             s.push('\n');
         }

@@ -12,7 +12,7 @@ notice once, proceed) and the command-line parse of a submitted input line —
 `/help`, `/quit`/`/exit`, `/clear`, `/profile [name]`, `/model [name|-]`,
 `/resume [id]`, `/stack`, `/mode`, `/style`, `/approve`, `/reasoning`,
 `/errors [status|jobs|fix <id>|report <id>]`, `/sessions [verb] [args]`,
-`/usage [verb] [args]`, `/spend [verb] [args]`, `/starmap [view] [query]`, the usage refusal for malformed `/errors` arguments,
+`/usage [verb] [args]`, `/spend [verb] [args]`, `/starmap [view] [query]`, `/import [verb] [args]`, the usage refusal for malformed `/errors` arguments,
 unknown commands, and plain messages.
 
 Stays in Rust: executing the decided action (transcript blocks, engine spawn,
