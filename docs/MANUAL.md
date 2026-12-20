@@ -165,6 +165,15 @@ says the turn is still running. Submit after the turn finishes.
 | `/import <n>` / `/import preview <n>` | dry-run preview of the n-th foreign session: title, path, cwd, turns, state, messages |
 | `/import --apply <n>` | import that foreign session into the profile's `state.db` (the only write path) and print the new session id |
 | `/import --apply <claude\|codex> <path>` | import an explicit foreign log path (source inferred when omitted) |
+| `/cron` / `/cron list [--all]` | list the profile's cron jobs (`$HERMES_HOME/cron/jobs.json`, or `profiles/<name>/cron/jobs.json`): state, id, name, schedule, next run, last status; `--all` includes paused/finished |
+| `/cron show <id>` | one job's details: schedule, next run, paused state/reason, deliver, repeat, last run/status/error, prompt excerpt (id, unique prefix or name) |
+| `/cron create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]` | dry-run by default; quote a cron expression (`"0 9 * * *"`), or use `30m`, `every 2h`, `in 30m`, an ISO timestamp; `--apply` writes the job |
+| `/cron edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]` | change a job (dry-run unless `--apply`) |
+| `/cron pause <id> [--reason R] [--apply]` | pause a job (`enabled=false`, `state=paused`, `paused_at`/`paused_reason`); `--apply` writes |
+| `/cron resume <id> [--apply]` | resume a paused job and recompute `next_run_at`; `--apply` writes |
+| `/cron trigger <id> [--apply]` | fire on the next scheduler tick (`next_run_at`/`manual_run_at` = now); `--apply` writes |
+| `/cron remove <id> [--apply]` | remove the job from `jobs.json`; `--apply` writes |
+| `/cron history [id] [limit]` | run history from `cron/executions.db` (read-only): claimed/finished time, status, error excerpt (default 20, max 200) |
 | `/approve` | list the oldest pending approval or clarify card (id, command/question, choices) |
 | `/approve once\|deny\|session\|always` | answer the pending approval card (`session`/`always` only when the request offered them) and send the decision back on the session |
 | `/approve <answer>` | answer the pending clarify card with `<answer>` and send it back on the session |

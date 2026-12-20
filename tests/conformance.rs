@@ -60,6 +60,7 @@ fn expected(v: &Value) -> SubmitAction {
         "CMD_SPEND" => cmd(CommandAction::Spend(arg())),
         "CMD_STARMAP" => cmd(CommandAction::Starmap(arg())),
         "CMD_IMPORT" => cmd(CommandAction::Import(arg())),
+        "CMD_CRON" => cmd(CommandAction::Cron(arg())),
         "CMD_UNKNOWN" => cmd(CommandAction::Unknown(arg())),
         other => panic!("unknown expect kind {other}"),
     }

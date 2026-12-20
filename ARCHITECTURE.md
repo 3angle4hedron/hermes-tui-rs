@@ -201,5 +201,11 @@ backgrounds. Three built-ins: `midnight`, `ember`, `paper`.
   `src/import.rs`; listing and preview are dry-run and `--apply` is the only write path,
   inserting the session and turns into the profile's `state.db` with
   `origin_json.imported_from` provenance and re-import detection.
+  `/cron` manages routines natively in `src/cron.rs`: it reads and writes the profile's
+  `cron/jobs.json` (atomic tmp+rename, 0600, unknown fields preserved) and reads run
+  history from `cron/executions.db` with `rusqlite` — no child process, no gateway.
+  `list`, `show` and `history` are read-only; `create`, `edit`, `pause`, `resume`,
+  `trigger` and `remove` are dry-run unless `--apply` (the only write path). Schedules
+  are parsed and next-run is computed in the host's local zone.
 - No shell interpolation anywhere; all children come from argv arrays.
 - Loopback only for health checks; no listening sockets.

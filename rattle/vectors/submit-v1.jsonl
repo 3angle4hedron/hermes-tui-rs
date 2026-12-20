@@ -226,3 +226,7 @@
 {"name": "import-list", "running": false, "busy": false, "input": "/import list claude 5", "expect": {"kind": "CMD_IMPORT", "arg": "list claude 5"}}
 {"name": "import-apply", "running": false, "busy": false, "input": "/import --apply 2", "expect": {"kind": "CMD_IMPORT", "arg": "--apply 2"}}
 {"name": "import-bare", "running": false, "busy": false, "input": "  /import   ", "expect": {"kind": "CMD_IMPORT", "arg": ""}}
+{"name": "cron-list", "running": false, "busy": false, "input": "/cron list --all", "expect": {"kind": "CMD_CRON", "arg": "list --all"}}
+{"name": "cron-pause", "running": false, "busy": false, "input": "/cron pause abc123 --apply", "expect": {"kind": "CMD_CRON", "arg": "pause abc123 --apply"}}
+{"name": "cron-bare", "running": false, "busy": false, "input": "  /cron   ", "expect": {"kind": "CMD_CRON", "arg": ""}}
+{"name": "cron-running-busy", "running": true, "busy": false, "input": "/cron", "expect": {"kind": "BUSY"}}

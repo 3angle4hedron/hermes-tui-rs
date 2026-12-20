@@ -794,3 +794,89 @@ fn pty_import_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pty_cron_command() {
+    if !script_available() {
+        eprintln!("skipping PTY test: `script` (util-linux) is not installed");
+        return;
+    }
+    let dir = scratch("cron");
+    let home = dir.join("home");
+    let cron = home.join(".hermes").join("cron");
+    fs::create_dir_all(&cron).unwrap();
+    let conn = rusqlite::Connection::open(cron.join("executions.db")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE executions (
+            id TEXT PRIMARY KEY, job_id TEXT NOT NULL, source TEXT NOT NULL,
+            process_id TEXT NOT NULL, pid INTEGER NOT NULL, status TEXT NOT NULL,
+            claimed_at TEXT NOT NULL, started_at TEXT, finished_at TEXT, error TEXT);
+         INSERT INTO executions (id, job_id, source, process_id, pid, status, claimed_at, finished_at, error)
+         VALUES ('e1', 'seed-job', 'tick', 'p', 1, 'completed', '2026-12-20T07:30:00-06:00', '2026-12-20T07:30:12-06:00', NULL);",
+    )
+    .unwrap();
+    drop(conn);
+    let fake: PathBuf = dir.join("fake-hermes");
+    fs::copy(env!("CARGO_BIN_EXE_fake-hermes"), &fake).unwrap();
+    let tui = Path::new(env!("CARGO_BIN_EXE_hermes-tui"));
+
+    let command = format!(
+        "stty rows 30 cols 120 2>/dev/null; exec '{}' --hermes '{}' --cwd '{}' --no-stack --theme midnight",
+        tui.display(),
+        fake.display(),
+        dir.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .current_dir(&dir)
+        .env("HOME", &home)
+        .env_remove("HERMES_HOME")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn script");
+
+    {
+        let mut stdin = child.stdin.take().expect("script stdin");
+        thread::sleep(Duration::from_millis(1200));
+        send(&mut stdin, "/help", Duration::from_millis(700));
+        send(&mut stdin, "/cron", Duration::from_millis(700));
+        send(&mut stdin, "/cron history", Duration::from_millis(800));
+        send(&mut stdin, "/cron create \"0 9 * * *\" daily digest --name Digest", Duration::from_millis(800));
+        send(&mut stdin, "/cron create \"0 9 * * *\" daily digest --name Digest --apply", Duration::from_millis(900));
+        send(&mut stdin, "/cron list", Duration::from_millis(800));
+        send(&mut stdin, "/cron show Digest", Duration::from_millis(800));
+        send(&mut stdin, "/cron pause Digest --reason quiet --apply", Duration::from_millis(800));
+        send(&mut stdin, "/cron list --all", Duration::from_millis(800));
+        send(&mut stdin, "/cron resume Digest --apply", Duration::from_millis(800));
+        send(&mut stdin, "/cron trigger Digest --apply", Duration::from_millis(800));
+        send(&mut stdin, "/cron remove Digest --apply", Duration::from_millis(800));
+        send(&mut stdin, "/cron bogus", Duration::from_millis(700));
+        send(&mut stdin, "/quit", Duration::from_millis(700));
+    }
+
+    let out = child.wait_with_output().expect("script output");
+    let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let seen = flat(&text);
+    let code = out.status.code();
+
+    assert!(seen.contains("/cron [list [--all]|show <id>|create <schedule> <prompt>"), "help lists /cron:\n{seen}");
+    assert!(seen.contains("Routines — no jobs"), "/cron lists an empty store:\n{seen}");
+    assert!(seen.contains("Run history — 1 run(s)"), "/cron history reads executions.db:\n{seen}");
+    assert!(seen.contains("finished 2026-12-20T07:30:12-06:00"), "history row shown:\n{seen}");
+    assert!(seen.contains("dry run: would create cron job"), "/cron create is dry-run:\n{seen}");
+    assert!(seen.contains("created cron job") && seen.contains("Digest"), "/cron create --apply writes:\n{seen}");
+    assert!(seen.contains("Digest") && seen.contains("0 9 * * *"), "/cron list shows the job:\n{seen}");
+    assert!(seen.contains("schedule: 0 9 * * * (cron)"), "/cron show prints details:\n{seen}");
+    assert!(seen.contains("paused ") && seen.contains("reason quiet"), "/cron pause --apply writes:\n{seen}");
+    assert!(seen.contains("paused ") && seen.contains("Routines — 1 job(s)"), "paused job visible with --all:\n{seen}");
+    assert!(seen.contains("resumed ") && seen.contains("Digest"), "/cron resume --apply:\n{seen}");
+    assert!(seen.contains("triggered ") && seen.contains("next run now"), "/cron trigger --apply:\n{seen}");
+    assert!(seen.contains("removed ") && seen.contains("Digest"), "/cron remove --apply:\n{seen}");
+    assert!(seen.contains("unknown /cron verb bogus"), "bad verb rejected:\n{seen}");
+    assert_eq!(code, Some(0), "/quit exits cleanly:\n{seen}");
+
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -12,6 +12,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod cron;
 pub mod dispatch;
 pub mod engine;
 pub mod event;

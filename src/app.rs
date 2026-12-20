@@ -10,6 +10,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 
+use crate::cron;
 use crate::dispatch::{self, CommandAction, SubmitAction};
 use crate::engine::{Engine, Turn, TurnMessage};
 use crate::event::{ApprovalRequest, ClarifyRequest, Event, Tokens, session_id_from_stderr};
@@ -49,6 +50,8 @@ pub const COMMAND_HELP: &str = "\
                    skills/memory/agents graph: totals, ASCII map, clusters, links
 /import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]
                    import sessions from Claude Code / Codex (dry-run preview; --apply writes)
+/cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]
+                   routines/cron: CRUD, pause/resume, trigger, run history (dry-run; --apply writes)
 
 @path              attach a file (Tab completes the path; contents go with the next message)
 
@@ -920,6 +923,7 @@ impl App {
             CommandAction::Spend(arg) => self.spend_command(&arg),
             CommandAction::Starmap(arg) => self.starmap_command(&arg),
             CommandAction::Import(arg) => self.import_command(&arg),
+            CommandAction::Cron(arg) => self.cron_command(&arg),
             CommandAction::Unknown(cmd) => {
                 self.blocks.push(Block::Error(format!("unknown command {cmd} · /help lists commands")));
             }
@@ -1138,6 +1142,21 @@ impl App {
             }),
         };
         match result {
+            Ok(text) => self.blocks.push(Block::Info(text)),
+            Err(e) => self.blocks.push(Block::Error(e)),
+        }
+    }
+
+    /// `/cron`: routines — CRUD, pause/resume, trigger, run history.
+    fn cron_command(&mut self, arg: &str) {
+        let action = match cron::parse(arg) {
+            Ok(a) => a,
+            Err(e) => {
+                self.blocks.push(Block::Error(e));
+                return;
+            }
+        };
+        match cron::run(&self.home, &self.profile, &action) {
             Ok(text) => self.blocks.push(Block::Info(text)),
             Err(e) => self.blocks.push(Block::Error(e)),
         }
@@ -2707,6 +2726,79 @@ mod tests {
                 None => std::env::remove_var("CODEX_HOME"),
             }
         }
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn cron_command_is_wired() {
+        assert!(COMMAND_HELP.contains("/cron"));
+        let _lock = sessions::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let home = scratch("croncmd");
+        let _guard = sessions::HermesHomeGuard::set(&home);
+        let mut app = app_with(&home);
+        app.blocks.clear();
+
+        app.input.set_text("/cron".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => assert!(t.contains("Routines — no jobs"), "{t}"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/cron create \"0 9 * * *\" daily digest --name Digest".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => assert!(t.contains("dry run: would create cron job"), "{t}"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text("/cron create \"0 9 * * *\" daily digest --name Digest --apply".to_string());
+        app.submit();
+        let id = match app.blocks.last() {
+            Some(Block::Info(t)) if t.contains("created cron job") => t.split_whitespace().nth(3).unwrap().to_string(),
+            other => panic!("unexpected {other:?}"),
+        };
+
+        app.input.set_text("/cron list".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => {
+                assert!(t.contains("Digest"), "{t}");
+                assert!(t.contains("0 9 * * *"), "{t}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text(format!("/cron pause {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("paused ")), "{:?}", app.blocks);
+
+        app.input.set_text(format!("/cron resume {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("resumed ")), "{:?}", app.blocks);
+
+        app.input.set_text(format!("/cron trigger {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("triggered ")), "{:?}", app.blocks);
+
+        app.input.set_text("/cron history".to_string());
+        app.submit();
+        match app.blocks.last() {
+            Some(Block::Info(t)) => assert!(t.contains("Run history — none yet"), "{t}"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        app.input.set_text(format!("/cron remove {id} --apply"));
+        app.submit();
+        assert!(matches!(app.blocks.last(), Some(Block::Info(t)) if t.starts_with("removed ")), "{:?}", app.blocks);
+
+        app.input.set_text("/cron bogus".to_string());
+        app.submit();
+        assert!(
+            matches!(app.blocks.last(), Some(Block::Error(t)) if t.contains("unknown /cron verb bogus")),
+            "{:?}",
+            app.blocks
+        );
         let _ = fs::remove_dir_all(&home);
     }
 }

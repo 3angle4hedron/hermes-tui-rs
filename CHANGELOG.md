@@ -5,6 +5,18 @@ release; dates are UTC.
 
 ## Unreleased
 
+- **Routines / cron (`/cron`).** `/cron [list [--all]|show <id>|create <schedule> <prompt> [--name N] [--deliver D] [--paused] [--apply]|edit <id> [--schedule S] [--prompt P] [--name N] [--deliver D] [--apply]|pause <id> [--reason R] [--apply]|resume <id> [--apply]|trigger <id> [--apply]|remove <id> [--apply]|history [id] [limit]]`
+  manages the profile's cron routines natively in `src/cron.rs`: reads and writes the same
+  `cron/jobs.json` the Hermes scheduler ticks (atomic tmp+rename, 0600, unknown fields
+  preserved) and reads run history from `cron/executions.db` with `rusqlite` — no child
+  process, no Python gateway. Schedules: cron expressions (quoted, 5 fields), `30m` /
+  `every 2h`, `in 30m`, ISO timestamps; next-run is computed in the host's local zone.
+  `list`, `show` and `history` are read-only; every write verb is dry-run unless `--apply`.
+  `trigger` sets `next_run_at`/`manual_run_at` to now so the next scheduler tick fires.
+  In `COMMAND_HELP`, dispatch (Rust twin and Rattle core), conformance vectors and
+  differential sweep; PTY test drives list, create, show, pause, resume, trigger, remove and
+  history.
+
 - **Session import (`/import`).** `/import [list [claude|codex] [limit]|preview <n>|<n>|--apply <n>|--apply <claude|codex> <path>]`
   imports sessions from Claude Code and Codex CLI natively in `src/import.rs`: discovery under
   `~/.claude/projects/*/*.jsonl` (`CLAUDE_CONFIG_DIR`) and `~/.codex/sessions/**/rollout-*.jsonl`
