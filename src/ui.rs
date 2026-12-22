@@ -810,7 +810,7 @@ mod tests {
         if std::env::var_os("LOBOTOMY_TUI_BLESS").is_some() {
             std::fs::write(path, &actual).unwrap();
         }
-        let expected = std::fs::read_to_string(path).unwrap_or_default();
+        let expected = std::fs::read_to_string(path).unwrap_or_default().replace("\r\n", "\n");
         assert_eq!(actual, expected, "frame changed; bless with LOBOTOMY_TUI_BLESS=1 cargo test");
     }
 }

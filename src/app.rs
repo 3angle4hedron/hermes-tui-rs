@@ -2325,7 +2325,13 @@ mod tests {
         assert!(!app.blocks.iter().any(|b| matches!(b, Block::User(t) if t == "typed turn")));
 
         // CLI-backed verb runs through the background job and reports the child output.
-        app.config.lobotomy = PathBuf::from("/bin/echo");
+        #[cfg(not(windows))]
+        let echo = PathBuf::from("/bin/echo");
+        #[cfg(windows)]
+        let echo = home.join("echo.cmd");
+        #[cfg(windows)]
+        fs::write(&echo, "@echo %*\r\n").unwrap();
+        app.config.lobotomy = echo;
         app.input.set_text("/sessions list 3".to_string());
         app.submit();
         for _ in 0..200 {
@@ -2487,6 +2493,14 @@ mod tests {
             "budget":{"daily_usd":10.0,"monthly_usd":100.0,"warn_pct":80.0,
               "daily_status":"ok","monthly_status":"ok","alerts":[]}}"#;
         fs::write(&bin, format!("#!/bin/sh\nprintf '%s' '{}'\n", report.replace('\'', "'\\''"))).unwrap();
+        #[cfg(windows)]
+        let bin = {
+            let json = home.join("report.json");
+            fs::write(&json, report).unwrap();
+            let cmd = home.join("fake-spend.cmd");
+            fs::write(&cmd, format!("@type \"{}\"\r\n", json.display())).unwrap();
+            cmd
+        };
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

@@ -576,6 +576,24 @@ mod tests {
             ),
         )
         .unwrap();
+        #[cfg(windows)]
+        let bin = {
+            let json = home.join("report.json");
+            std::fs::write(&json, FIXTURE).unwrap();
+            let scan = home.join("scan.json");
+            std::fs::write(&scan, r#"{"records_total":3,"records_written":1,"sources":[{"name":"lobotomy-state","status":"ok","records":3,"note":"1 db"}]}"#).unwrap();
+            let cmd = home.join("fake-spend.cmd");
+            std::fs::write(
+                &cmd,
+                format!(
+                    "@echo off\r\nif \"%1\"==\"report\" (type \"{}\" & exit /b 0)\r\nif \"%1\"==\"scan\" (type \"{}\" & exit /b 0)\r\necho bad 1>&2\r\nexit /b 2\r\n",
+                    json.display(),
+                    scan.display()
+                ),
+            )
+            .unwrap();
+            cmd
+        };
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -599,6 +617,13 @@ mod tests {
         let breach = home.join("breach-spend.sh");
         std::fs::write(&breach, format!("#!/bin/sh\nprintf '%s' '{}'\nexit 3\n", FIXTURE.replace('\'', "'\\''")))
             .unwrap();
+        #[cfg(windows)]
+        let breach = {
+            let cmd = home.join("breach-spend.cmd");
+            let json = home.join("report.json");
+            std::fs::write(&cmd, format!("@type \"{}\"\r\n@exit /b 3\r\n", json.display())).unwrap();
+            cmd
+        };
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -612,6 +637,12 @@ mod tests {
         // Non-zero exit without a report is an error, not a silent empty block.
         let broken = home.join("broken-spend.sh");
         std::fs::write(&broken, "#!/bin/sh\necho 'store unreadable' >&2\nexit 1\n").unwrap();
+        #[cfg(windows)]
+        let broken = {
+            let cmd = home.join("broken-spend.cmd");
+            std::fs::write(&cmd, "@echo store unreadable 1>&2\r\n@exit /b 1\r\n").unwrap();
+            cmd
+        };
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
